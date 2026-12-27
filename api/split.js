@@ -1,12 +1,12 @@
-// Vercel Serverless Function: Real Gemini AI Task & Sub-step Breakdown (Text + PDF!)
-export default async function handler(req, res) {
+// Vercel Serverless Function (CommonJS so zero package.json needed!): Real Gemini AI PDF + Brief Splitter
+module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    return res.status(500).json({ error: 'GEMINI_API_KEY is not configured in Vercel Environment Variables.' });
+    return res.status(500).json({ error: 'GEMINI_API_KEY is missing in Vercel Environment Variables. Add it and click Redeploy.' });
   }
 
   try {
@@ -28,7 +28,7 @@ Rules:
   - "level": one of "light", "med", "heavy"
   - "pts": integer weight (1 for light, 2 for med, 3 for heavy)
   - "note": crisp 1-sentence scope note explaining what this person owns and how it connects to teammates
-  - "subtasks": array of 3 to 4 specific, actionable sub-step strings tailored to THIS exact assignment (never generic boilerplate)
+  - "subtasks": array of 3 to 4 specific, actionable sub-step strings tailored to THIS exact assignment
 
 ${text ? `Assignment Brief:\n${text}` : ''}`;
 
@@ -42,34 +42,41 @@ ${text ? `Assignment Brief:\n${text}` : ''}`;
       });
     }
 
-    const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const gemRes = await fetch(apiUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: 0.4,
-          responseMimeType: 'application/json',
-        },
-      }),
-    });
+    const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    let lastErr = '';
+    let lastStatus = 500;
 
-    if (!gemRes.ok) {
-      const errText = await gemRes.text().catch(() => '');
-      return res.status(gemRes.status).json({ error: `Gemini API error (${gemRes.status})`, detail: errText.slice(0, 300) });
+    for (const model of models) {
+      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+      const gemRes = await fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: {
+            temperature: 0.4,
+            responseMimeType: 'application/json',
+          },
+        }),
+      });
+
+      if (!gemRes.ok) {
+        lastStatus = gemRes.status;
+        lastErr = (await gemRes.text().catch(() => '')).slice(0, 260);
+        continue;
+      }
+
+      const data = await gemRes.json();
+      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
+      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+      const tasks = JSON.parse(cleaned);
+      if (Array.isArray(tasks) && tasks.length) {
+        return res.status(200).json({ tasks, model });
+      }
     }
 
-    const data = await gemRes.json();
-    const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-    const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-    const tasks = JSON.parse(cleaned);
-    if (!Array.isArray(tasks)) {
-      return res.status(500).json({ error: 'Unexpected AI response format.' });
-    }
-
-    return res.status(200).json({ tasks });
+    return res.status(lastStatus).json({ error: `Gemini error (${lastStatus})`, detail: lastErr });
   } catch (err) {
     return res.status(500).json({ error: err?.message || 'Failed to generate AI breakdown.' });
   }
-}
+};

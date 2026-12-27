@@ -1618,11 +1618,11 @@ textarea {
 }
 
 .pgrid-card {
-  border-radius: 12px;
+  border-radius: 18px;
   overflow: hidden;
   background: var(--subtle);
   border: 1px solid var(--line);
-  aspect-ratio: 4 / 5;
+  aspect-ratio: 3 / 4;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -3294,8 +3294,10 @@ button:active {
 
 /* Show full uncropped photos in Feed (never slice top-left Dual Cam selfie!) */
 .entry-media.is-photo {
-  aspect-ratio: auto;
+  aspect-ratio: 3 / 4;
   background: #0e0e0d;
+  border-radius: 18px;
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3303,9 +3305,8 @@ button:active {
 
 .entry-media.is-photo img {
   width: 100%;
-  height: auto;
-  max-height: 540px;
-  object-fit: contain;
+  height: 100%;
+  object-fit: cover;
   display: block;
 }
 

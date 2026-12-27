@@ -62,6 +62,7 @@
     <!-- ONBOARDING FLOW -->
     <section class="onboard-screen" id="onboardScreen" aria-label="Onboarding">
       <div class="onboard-top">
+        <button class="icon-trigger" id="obBackBtn" type="button" aria-label="Back" style="visibility:hidden">‹</button>
         <div class="onboard-dots">
           <span class="ob-dot active" id="obDot1"></span>
           <span class="ob-dot" id="obDot2"></span>
@@ -105,13 +106,19 @@
           <div class="avatar-studio-card" id="obAvatarCard">
             <img id="obAvatarImg" alt="Your character" />
           </div>
-          <button class="ghost-btn" id="obRandomizeBtn" type="button" data-i18n="shuffleBtn">Shuffle</button>
+          <div class="cam-btns" style="justify-content:center;margin-top:4px">
+            <button class="ghost-btn" id="obRandomizeBtn" type="button" data-i18n="shuffleBtn">Shuffle</button>
+            <button class="ghost-btn" id="obGlassesBtn" type="button" data-i18n="glassesOpt">Glasses</button>
+          </div>
         </div>
 
-        <input class="input-box" id="obNameInput" type="text" maxlength="16" placeholder="Your name" />
+        <label class="field-lbl" for="obNameInput" data-i18n="nameLabel">Name</label>
+        <input class="input-box" id="obNameInput" type="text" maxlength="16" data-i18n-placeholder="yourNamePh" placeholder="Enter your name" />
         <div class="ob-custom">
           <span class="field-lbl" data-i18n="styleLabel">Art style</span>
           <div class="opt-strip" id="obStyleOpts"></div>
+          <span class="field-lbl" data-i18n="bgLabel">Backdrop</span>
+          <div class="swatches" id="obBgSwatches"></div>
         </div>
 
         <button class="primary-full" id="obFinishBtn" type="button" data-i18n="startBtn">Let's go</button>

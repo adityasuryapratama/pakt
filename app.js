@@ -2196,31 +2196,27 @@ async function sharePostAsBeRealCard(post) {
     });
   }
 
+  let drawX = margin;
+  let drawW = innerW;
   if (loadedImg) {
-    const ratio = loadedImg.height / loadedImg.width;
-    ph = Math.min(1140, Math.max(620, Math.round(innerW * ratio)));
+    // Match frame aspect ratio EXACTLY to the photo so there are ZERO black bars AND ZERO cropping!
+    const natRatio = loadedImg.height / loadedImg.width;
+    ph = Math.round(innerW * natRatio);
+    if (ph > 1180) {
+      ph = 1180;
+      drawW = Math.round(ph / natRatio);
+      drawX = Math.round((W - drawW) / 2);
+    }
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(margin, py, innerW, ph, 14);
+    ctx.roundRect(drawX, py, drawW, ph, 16);
     ctx.clip();
-    const scale = Math.max(innerW / loadedImg.width, ph / loadedImg.height);
-    const dw = loadedImg.width * scale;
-    const dh = loadedImg.height * scale;
-    // Keep full image without clipping if aspect differs significantly
-    const useContain = Math.abs(ratio - ph / innerW) > 0.08;
-    if (useContain) {
-      ctx.fillStyle = '#181816';
-      ctx.fillRect(margin, py, innerW, ph);
-      const s2 = Math.min(innerW / loadedImg.width, ph / loadedImg.height);
-      ctx.drawImage(loadedImg, margin + (innerW - loadedImg.width * s2) / 2, py + (ph - loadedImg.height * s2) / 2, loadedImg.width * s2, loadedImg.height * s2);
-    } else {
-      ctx.drawImage(loadedImg, margin + (innerW - dw) / 2, py + (ph - dh) / 2, dw, dh);
-    }
+    ctx.drawImage(loadedImg, drawX, py, drawW, ph);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(margin, py, innerW, ph, 14);
+    ctx.roundRect(drawX, py, drawW, ph, 16);
     ctx.stroke();
   } else {
     ph = 860;

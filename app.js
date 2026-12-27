@@ -556,6 +556,8 @@ function loadState() {
 let state = loadState();
 let capturedImg = null;
 let camStream = null;
+let camFacing = 'environment';
+let dualCamMode = true;
 let wheelAngle = 0;
 let spinning = false;
 let svgSeq = 0;
@@ -1444,6 +1446,35 @@ function stopCam() {
   const v = document.getElementById('camVideo');
   v.srcObject = null; v.hidden = true;
   document.getElementById('shutterBtn').hidden = true;
+  document.getElementById('camHud')?.setAttribute('hidden', '');
+  document.getElementById('camCountdown')?.setAttribute('hidden', '');
+}
+
+async function startPostCamera(facing = camFacing) {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    document.getElementById('openCamBtn').hidden = false;
+    return false;
+  }
+  stopCam();
+  camFacing = facing;
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false });
+    const v = document.getElementById('camVideo');
+    v.srcObject = camStream;
+    v.style.transform = facing === 'user' ? 'scaleX(-1)' : 'none';
+    v.hidden = false;
+    document.getElementById('camEmpty').hidden = true;
+    document.getElementById('camPreview').hidden = true;
+    document.getElementById('shutterBtn').hidden = false;
+    document.getElementById('openCamBtn').hidden = true;
+    document.getElementById('retakeBtn').hidden = true;
+    document.getElementById('camHud')?.removeAttribute('hidden');
+    document.getElementById('camDualBtn')?.classList.toggle('active', dualCamMode);
+    return true;
+  } catch {
+    document.getElementById('openCamBtn').hidden = false;
+    return false;
+  }
 }
 
 function resetCam() {
@@ -1452,6 +1483,7 @@ function resetCam() {
   document.getElementById('camPreview').hidden = true;
   document.getElementById('camEmpty').hidden = false;
   document.getElementById('retakeBtn').hidden = true;
+  document.getElementById('openCamBtn').hidden = false;
   document.getElementById('fileInput').value = '';
 }
 
@@ -1484,6 +1516,8 @@ function openPostSheet(preselect = '') {
     .map((m) => `<button class="opt" data-toggle-tag="${m.id}" type="button">@${esc(m.name.toLowerCase())}</button>`)
     .join('');
   document.getElementById('postSheet').classList.add('open');
+  // Auto-open live camera immediately when tapping + (BeReal style!)
+  setTimeout(() => startPostCamera('environment'), 160);
 }
 
 function closeSheet(id) {
@@ -2060,31 +2094,78 @@ document.getElementById('charNameInput').addEventListener('input', (e) => {
   renderGroups();
 });
 
-document.getElementById('openCamBtn').addEventListener('click', async () => {
-  if (!navigator.mediaDevices?.getUserMedia) return toast(t('camFallback'));
-  try {
-    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
-    const v = document.getElementById('camVideo');
-    v.srcObject = camStream;
-    v.hidden = false;
-    document.getElementById('camEmpty').hidden = true;
-    document.getElementById('camPreview').hidden = true;
-    document.getElementById('shutterBtn').hidden = false;
-    document.getElementById('retakeBtn').hidden = true;
-  } catch {
-    toast(t('camFallback'));
-  }
+document.getElementById('openCamBtn').addEventListener('click', () => startPostCamera(camFacing));
+document.getElementById('camFlipBtn').addEventListener('click', () => startPostCamera(camFacing === 'environment' ? 'user' : 'environment'));
+document.getElementById('camDualBtn').addEventListener('click', (e) => {
+  dualCamMode = !dualCamMode;
+  e.currentTarget.classList.toggle('active', dualCamMode);
+  toast(dualCamMode ? 'Dual Cam ON (Back + Front)' : 'Single Cam');
 });
 
-document.getElementById('shutterBtn').addEventListener('click', () => {
+function captureFrameCanvas(videoEl, mirror = false) {
+  const c = document.createElement('canvas');
+  c.width = videoEl.videoWidth || 640;
+  c.height = videoEl.videoHeight || 480;
+  const ctx = c.getContext('2d');
+  if (mirror) { ctx.translate(c.width, 0); ctx.scale(-1, 1); }
+  ctx.drawImage(videoEl, 0, 0, c.width, c.height);
+  return c;
+}
+
+document.getElementById('shutterBtn').addEventListener('click', async () => {
   const v = document.getElementById('camVideo');
-  const c = document.getElementById('camCanvas');
-  c.width = v.videoWidth || 640;
-  c.height = v.videoHeight || 480;
-  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
-  capturedImg = c.toDataURL('image/jpeg', 0.82);
-  stopCam();
+  const mainFrame = captureFrameCanvas(v, camFacing === 'user');
   const prev = document.getElementById('camPreview');
+
+  if (!dualCamMode) {
+    capturedImg = mainFrame.toDataURL('image/jpeg', 0.84);
+    stopCam();
+    prev.src = capturedImg;
+    prev.hidden = false;
+    document.getElementById('retakeBtn').hidden = false;
+    return;
+  }
+
+  // BeReal-style Dual Cam: auto-flip to opposite camera for PiP inset!
+  const cd = document.getElementById('camCountdown');
+  const nextFacing = camFacing === 'environment' ? 'user' : 'environment';
+  cd.textContent = nextFacing === 'user' ? 'Selfie in 1s…' : 'Back in 1s…';
+  cd.hidden = false;
+  const ok = await startPostCamera(nextFacing);
+  if (!ok) {
+    capturedImg = mainFrame.toDataURL('image/jpeg', 0.84);
+    prev.src = capturedImg;
+    prev.hidden = false;
+    document.getElementById('retakeBtn').hidden = false;
+    return;
+  }
+  await new Promise((r) => setTimeout(r, 950));
+  const pipFrame = captureFrameCanvas(document.getElementById('camVideo'), nextFacing === 'user');
+
+  // Composite main shot + rounded corner PiP with crisp white border
+  const out = document.createElement('canvas');
+  out.width = mainFrame.width;
+  out.height = mainFrame.height;
+  const octx = out.getContext('2d');
+  octx.drawImage(mainFrame, 0, 0);
+  const pw = Math.round(out.width * 0.28);
+  const ph = Math.round(pw * 1.25);
+  const px = 20;
+  const py = 20;
+  const r = 20;
+  octx.save();
+  octx.beginPath();
+  octx.roundRect(px - 4, py - 4, pw + 8, ph + 8, r + 4);
+  octx.fillStyle = '#FFFFFF';
+  octx.fill();
+  octx.beginPath();
+  octx.roundRect(px, py, pw, ph, r);
+  octx.clip();
+  octx.drawImage(pipFrame, px, py, pw, ph);
+  octx.restore();
+
+  capturedImg = out.toDataURL('image/jpeg', 0.84);
+  stopCam();
   prev.src = capturedImg;
   prev.hidden = false;
   document.getElementById('retakeBtn').hidden = false;

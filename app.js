@@ -3139,33 +3139,27 @@ async function sharePostAsBeRealCard(post) {
     });
   }
 
-  // 1. Rich ambient blurred backdrop (never flat black or empty!)
-  ctx.fillStyle = '#0B0B0C';
+  // 1. Clean obsidian-to-charcoal luxury gradient with subtle ember/slate ambient glow
+  //    (zero duplicated photo, works identically on iOS Safari & Android — glass card pops!)
+  const baseGrad = ctx.createLinearGradient(0, 0, 0, H);
+  baseGrad.addColorStop(0, '#1B1A1E');
+  baseGrad.addColorStop(0.5, '#0D0D0F');
+  baseGrad.addColorStop(1, '#060607');
+  ctx.fillStyle = baseGrad;
   ctx.fillRect(0, 0, W, H);
-  if (loadedImg) {
-    ctx.save();
-    try {
-      ctx.filter = 'blur(88px) brightness(0.46) saturate(1.35)';
-    } catch {}
-    const bgScale = Math.max(W / loadedImg.width, H / loadedImg.height) * 1.15;
-    const bw = loadedImg.width * bgScale;
-    const bh = loadedImg.height * bgScale;
-    ctx.drawImage(loadedImg, (W - bw) / 2, (H - bh) / 2, bw, bh);
-    ctx.restore();
-  } else {
-    const glow = ctx.createRadialGradient(W * 0.5, H * 0.34, 80, W * 0.5, H * 0.45, 760);
-    glow.addColorStop(0, 'rgba(229, 77, 46, 0.38)');
-    glow.addColorStop(0.55, 'rgba(60, 44, 52, 0.28)');
-    glow.addColorStop(1, 'rgba(10, 10, 11, 0)');
-    ctx.fillStyle = glow;
-    ctx.fillRect(0, 0, W, H);
-  }
-  // Soft editorial vignette for guaranteed legibility
-  const vig = ctx.createLinearGradient(0, 0, 0, H);
-  vig.addColorStop(0, 'rgba(0,0,0,0.32)');
-  vig.addColorStop(0.5, 'rgba(0,0,0,0.18)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.56)');
-  ctx.fillStyle = vig;
+
+  const emberGlow = ctx.createRadialGradient(W * 0.22, H * 0.22, 40, W * 0.22, H * 0.22, 760);
+  emberGlow.addColorStop(0, 'rgba(229, 77, 46, 0.24)');
+  emberGlow.addColorStop(0.55, 'rgba(229, 77, 46, 0.06)');
+  emberGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = emberGlow;
+  ctx.fillRect(0, 0, W, H);
+
+  const slateGlow = ctx.createRadialGradient(W * 0.85, H * 0.72, 60, W * 0.85, H * 0.72, 740);
+  slateGlow.addColorStop(0, 'rgba(120, 132, 160, 0.16)');
+  slateGlow.addColorStop(0.6, 'rgba(60, 68, 86, 0.05)');
+  slateGlow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = slateGlow;
   ctx.fillRect(0, 0, W, H);
 
   // 2. Elevated frosted-glass card container

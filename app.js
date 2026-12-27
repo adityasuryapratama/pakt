@@ -1881,8 +1881,10 @@ document.getElementById('pdMoreBtn')?.addEventListener('click', () => {
   if (!post) return;
   editingPostId = post.id;
   editingPostPrivacy = post.visibility || 'public';
-  document.getElementById('editCaptionInput').value = post.caption || '';
-  document.getElementById('editTaskInput').value = post.taskTitle || '';
+  const capEl = document.getElementById('editPostCaption');
+  const linkEl = document.getElementById('editPostLink');
+  if (capEl) capEl.value = post.caption || '';
+  if (linkEl) linkEl.value = post.link || '';
   document.querySelectorAll('[data-edit-privacy]').forEach((b) => {
     b.classList.toggle('active', b.dataset.editPrivacy === editingPostPrivacy);
   });
@@ -3235,6 +3237,7 @@ document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
     window.paktFirebase.updateSharedPost(post.id, { caption: post.caption, link: post.link, visibility: post.visibility });
   }
   closeSheet('editPostSheet');
+  if (activeDetailPostId === post.id) renderPostDetailBody(post);
   save();
   renderFeed();
   renderYou();
@@ -3243,10 +3246,15 @@ document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
 
 document.getElementById('deletePostBtn')?.addEventListener('click', () => {
   if (!editingPostId) return;
-  if (window.paktFirebase?.deleteSharedPost) window.paktFirebase.deleteSharedPost(editingPostId);
-  state.posts = state.posts.filter((p) => p.id !== editingPostId);
+  const deletedId = editingPostId;
+  if (window.paktFirebase?.deleteSharedPost) window.paktFirebase.deleteSharedPost(deletedId);
+  state.posts = state.posts.filter((p) => p.id !== deletedId);
   editingPostId = null;
   closeSheet('editPostSheet');
+  if (activeDetailPostId === deletedId) {
+    activeDetailPostId = null;
+    closeSheet('postDetailSheet');
+  }
   save();
   renderHeader();
   renderFeed();

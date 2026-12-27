@@ -3412,3 +3412,130 @@ button:active {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Brief Mode Tabs & Clean PDF Dropzone */
+.brief-mode-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--subtle);
+  margin-bottom: 10px;
+}
+
+.brief-mode-tab {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.brief-mode-tab.active {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+}
+
+.brief-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 26px 16px;
+  border: 1.5px dashed var(--line);
+  border-radius: 16px;
+  background: var(--subtle);
+  color: var(--ink);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+
+.brief-dropzone:hover,
+.brief-dropzone:active {
+  border-color: var(--accent);
+}
+
+.brief-file-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+}
+
+.brief-file-name {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.plan-card-del {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1rem;
+  line-height: 1;
+  padding: 2px 6px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.plan-card-del:hover {
+  color: var(--bad);
+}
+
+.subtask-item {
+  justify-content: space-between;
+}
+
+.subtask-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.subtask-del-btn {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.95rem;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.subtask-del-btn:hover {
+  color: var(--bad);
+}
+
+.btn-danger-outline {
+  border: 1px solid rgba(229, 77, 46, 0.35);
+  background: rgba(229, 77, 46, 0.08);
+  color: #e54d2e;
+  font-size: 0.86rem;
+  font-weight: 600;
+  padding: 11px 16px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease;
+}
+
+.btn-danger-outline:hover {
+  background: rgba(229, 77, 46, 0.16);
+}

@@ -265,20 +265,29 @@
       );
     } catch {}
 
-    // 6. Real-time Shared Groups listener (auto-receives invites from friends!)
+    // 6. Real-time Shared Groups listener (auto-receives invites & live deletions!)
     try {
       unsubs.push(
         db.collection('groups').where('memberIds', 'array-contains', uid)
           .onSnapshot((snap) => {
             if (typeof state === 'undefined') return;
-            snap.forEach((doc) => {
-              const g = { ...doc.data(), id: doc.id };
-              const idx = state.groups.findIndex((x) => x.id === doc.id);
+            snap.docChanges().forEach((change) => {
+              const id = change.doc.id;
+              if (change.type === 'removed') {
+                state.groups = state.groups.filter((x) => x.id !== id);
+                if (state.activeGroupId === id) {
+                  state.activeGroupId = state.groups[0]?.id || null;
+                }
+                return;
+              }
+              const g = { ...change.doc.data(), id };
+              const idx = state.groups.findIndex((x) => x.id === id);
               if (idx >= 0) state.groups[idx] = g;
               else state.groups.push(g);
             });
             if (!state.activeGroupId && state.groups.length) state.activeGroupId = state.groups[0].id;
             if (typeof renderGroups === 'function') renderGroups();
+            if (typeof renderTasks === 'function') renderTasks();
           }, () => {})
       );
       tryJoinFromUrl();
@@ -569,6 +578,19 @@
     } catch {}
   }
 
+  async function deleteGroup(group) {
+    if (!db || !currentUid || !group?.id) return;
+    try {
+      if (!group.ownerUid || group.ownerUid === currentUid) {
+        await db.collection('groups').doc(group.id).delete();
+      } else {
+        await db.collection('groups').doc(group.id).set({
+          memberIds: firebase.firestore.FieldValue.arrayRemove(currentUid),
+        }, { merge: true });
+      }
+    } catch {}
+  }
+
   window.paktFirebase = {
     auth,
     db,
@@ -584,6 +606,7 @@
     updateSharedPost,
     deleteSharedPost,
     syncGroup,
+    deleteGroup,
     tryJoinFromUrl,
     pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null),
   };

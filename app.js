@@ -1645,6 +1645,10 @@ document.addEventListener('click', (e) => {
       n.resolved = true;
       n.text = `${n.fromName || 'Someone'} is now following you.`;
       state.followersCount = (state.followersCount || 0) + 1;
+      if (window.paktFirebase?.resolveNotif) window.paktFirebase.resolveNotif(n.id);
+      if (window.paktFirebase?.acceptFollower && accReq.dataset.fromUid) {
+        window.paktFirebase.acceptFollower(accReq.dataset.fromUid, n.fromName);
+      }
       if (window.paktFirebase?.sendNotif && accReq.dataset.fromUid) {
         window.paktFirebase.sendNotif(accReq.dataset.fromUid, {
           type: 'follow_accepted',
@@ -1688,6 +1692,7 @@ document.addEventListener('click', (e) => {
         toast(state.lang === 'id' ? `Permintaan follow dikirim ke ${m.name}` : `Requested to follow ${m.name}`);
       } else {
         m.following = true;
+        if (window.paktFirebase?.followUser) window.paktFirebase.followUser(m, getMe());
         if (window.paktFirebase?.sendNotif) {
           window.paktFirebase.sendNotif(m.id, {
             type: 'follow',
@@ -1701,6 +1706,7 @@ document.addEventListener('click', (e) => {
     } else {
       m.following = false;
       m.requested = false;
+      if (window.paktFirebase?.unfollowUser) window.paktFirebase.unfollowUser(m.id);
     }
     save();
     renderHeader();
@@ -2051,6 +2057,9 @@ document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
   post.caption = document.getElementById('editPostCaption').value.trim();
   post.link = document.getElementById('editPostLink').value.trim();
   post.visibility = editingPostPrivacy;
+  if (window.paktFirebase?.updateSharedPost) {
+    window.paktFirebase.updateSharedPost(post.id, { caption: post.caption, link: post.link, visibility: post.visibility });
+  }
   closeSheet('editPostSheet');
   save();
   renderFeed();
@@ -2060,6 +2069,7 @@ document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
 
 document.getElementById('deletePostBtn')?.addEventListener('click', () => {
   if (!editingPostId) return;
+  if (window.paktFirebase?.deleteSharedPost) window.paktFirebase.deleteSharedPost(editingPostId);
   state.posts = state.posts.filter((p) => p.id !== editingPostId);
   editingPostId = null;
   closeSheet('editPostSheet');
@@ -2429,7 +2439,7 @@ document.getElementById('postForm').addEventListener('submit', (e) => {
   }
   const nowMonth = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
 
-  state.posts.unshift({
+  const newPost = {
     id: `p_${Date.now()}`,
     authorId: state.userId,
     groupId: groupKey === 'p' ? null : groupKey,
@@ -2442,12 +2452,14 @@ document.getElementById('postForm').addEventListener('submit', (e) => {
     visibility: selectedPostPrivacy,
     song: songObj,
     taggedIds: [...selectedTagIds],
-    likes: 1,
-    liked: true,
+    likes: 0,
+    liked: false,
     reposts: 0,
     reposted: false,
     comments: [],
-  });
+  };
+  state.posts.unshift(newPost);
+  if (window.paktFirebase?.publishPost) window.paktFirebase.publishPost(newPost, getMe());
 
   if (groupKey === 'p') {
     const pt = state.personalTasks.find((x) => x.title === taskTitle);

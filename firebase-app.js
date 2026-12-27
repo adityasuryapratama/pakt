@@ -532,17 +532,31 @@
     }, { merge: true }).catch(() => {});
   }
 
+  // Capture ?join=<groupId> immediately so it survives login & onboarding!
+  const PENDING_JOIN_KEY = 'pakt_pending_join';
+  const initJoinParam = new URLSearchParams(window.location.search).get('join');
+  if (initJoinParam) {
+    localStorage.setItem(PENDING_JOIN_KEY, initJoinParam);
+    // Show welcoming note right on the Login screen if not signed in
+    const tagline = document.querySelector('.auth-brand .meta');
+    if (tagline) tagline.textContent = "You're invited to a group on pakt. Sign in to join!";
+  }
+
   async function tryJoinFromUrl() {
     const params = new URLSearchParams(window.location.search);
-    const joinId = params.get('join');
+    const joinId = params.get('join') || localStorage.getItem(PENDING_JOIN_KEY);
     if (!joinId || !db || !currentUid) return;
     try {
       const snap = await db.collection('groups').doc(joinId).get();
-      if (!snap.exists) return;
+      if (!snap.exists) {
+        localStorage.removeItem(PENDING_JOIN_KEY);
+        return;
+      }
       const g = snap.data();
       await db.collection('groups').doc(joinId).set({
         memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
       }, { merge: true });
+      localStorage.removeItem(PENDING_JOIN_KEY);
       if (typeof state !== 'undefined' && !state.groups.some((x) => x.id === joinId)) {
         state.groups.push({ ...g, id: joinId });
         state.activeGroupId = joinId;

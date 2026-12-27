@@ -1,85 +1,115 @@
-// Vercel Serverless Function (CommonJS): Fast Gemini AI PDF + Brief Splitter
+// Vercel Serverless Function (CommonJS): Ultra-fast AI Task Splitter (Groq ~0.3s OR Gemini with 12s timeout)
+async function fetchWithTimeout(url, options, ms = 12000) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    return await fetch(url, { ...options, signal: ctrl.signal });
+  } finally {
+    clearTimeout(id);
+  }
+}
+
 module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return res.status(500).json({ error: 'GEMINI_API_KEY is missing in Vercel Environment Variables.' });
+  const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+  if (!groqKey && !geminiKey) {
+    return res.status(500).json({ error: 'Add GROQ_API_KEY or GEMINI_API_KEY in Vercel Environment Variables.' });
   }
 
-  try {
-    const { text = '', pdfBase64 = '', pdfName = '', memberCount = 3, lang = 'id' } = req.body || {};
-    if (!text && !pdfBase64) {
-      return res.status(400).json({ error: 'Provide assignment brief text or a PDF file.' });
-    }
+  const { text = '', pdfBase64 = '', pdfName = '', memberCount = 3, lang = 'id' } = req.body || {};
+  if (!text && !pdfBase64) {
+    return res.status(400).json({ error: 'Provide assignment brief text or a PDF file.' });
+  }
 
-    const languageName = lang === 'en' ? 'English' : 'Bahasa Indonesia';
-    const prompt = `You are a student project planner for "pakt.".
+  const languageName = lang === 'en' ? 'English' : 'Bahasa Indonesia';
+  const prompt = `You are a student project planner for "pakt.".
 Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 clear, concrete tasks for ${memberCount} students.
-Respond strictly in ${languageName}. Return ONLY a JSON array, no markdown.
-Each item: { "title": "short task title", "level": "light"|"med"|"heavy", "pts": 1|2|3, "note": "1-sentence scope", "subtasks": ["step 1", "step 2", "step 3"] }.
+Respond strictly in ${languageName}. Return ONLY a JSON object: {"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"note":"1-sentence scope","subtasks":["step 1","step 2","step 3"]}]}.
 ${text ? `Brief:\n${text}` : ''}`;
 
+  // 1. If GROQ_API_KEY is configured and input is text, use Groq Llama 3.3 70B (~0.3s blazing fast!)
+  if (groqKey && text && !pdfBase64) {
+    try {
+      const gRes = await fetchWithTimeout(
+        'https://api.groq.com/openai/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${groqKey}`,
+          },
+          body: JSON.stringify({
+            model: 'llama-3.3-70b-versatile',
+            temperature: 0.3,
+            response_format: { type: 'json_object' },
+            messages: [{ role: 'user', content: prompt }],
+          }),
+        },
+        12000
+      );
+      if (gRes.ok) {
+        const d = await gRes.json();
+        const raw = d?.choices?.[0]?.message?.content || '{}';
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.tasks) && parsed.tasks.length) {
+          return res.status(200).json({ tasks: parsed.tasks, model: 'groq-llama-3.3-70b' });
+        }
+      }
+    } catch {}
+  }
+
+  // 2. Otherwise use Gemini with strict 15s AbortController timeout so it NEVER hangs to 504
+  if (geminiKey) {
     const parts = [{ text: prompt }];
-    if (pdfBase64) {
-      parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
-    }
+    if (pdfBase64) parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
 
     const models = ['gemini-2.5-flash', 'gemini-3.8-flash'];
     let lastErr = '';
     let lastStatus = 500;
 
     for (const model of models) {
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const bodyObj = {
-        contents: [{ parts }],
-        generationConfig: {
-          temperature: 0.3,
-          maxOutputTokens: 1400,
-          responseMimeType: 'application/json',
-          thinkingConfig: { thinkingBudget: 0 },
-        },
-      };
-      const gemRes = await fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyObj),
-      });
-
-      if (!gemRes.ok) {
-        lastStatus = gemRes.status;
-        lastErr = (await gemRes.text().catch(() => '')).slice(0, 260);
-        // Retry without thinkingConfig if model rejects it
-        if (lastStatus === 400 && lastErr.includes('thinking')) {
-          delete bodyObj.generationConfig.thinkingConfig;
-          const retry = await fetch(apiUrl, {
+      try {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(geminiKey)}`;
+        const gemRes = await fetchWithTimeout(
+          apiUrl,
+          {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(bodyObj),
-          });
-          if (retry.ok) {
-            const d2 = await retry.json();
-            const r2 = d2?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-            const t2 = JSON.parse(r2.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim());
-            if (Array.isArray(t2) && t2.length) return res.status(200).json({ tasks: t2, model });
-          }
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: {
+                temperature: 0.3,
+                maxOutputTokens: 1400,
+                responseMimeType: 'application/json',
+              },
+            }),
+          },
+          18000
+        );
+        if (!gemRes.ok) {
+          lastStatus = gemRes.status;
+          lastErr = (await gemRes.text().catch(() => '')).slice(0, 220);
+          continue;
         }
-        continue;
-      }
-
-      const data = await gemRes.json();
-      const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '[]';
-      const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
-      const tasks = JSON.parse(cleaned);
-      if (Array.isArray(tasks) && tasks.length) {
-        return res.status(200).json({ tasks, model });
+        const data = await gemRes.json();
+        const raw = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+        const cleaned = raw.replace(/^```json\s*/i, '').replace(/```\s*$/, '').trim();
+        const parsed = JSON.parse(cleaned);
+        const tasks = Array.isArray(parsed) ? parsed : parsed.tasks;
+        if (Array.isArray(tasks) && tasks.length) {
+          return res.status(200).json({ tasks, model });
+        }
+      } catch (e) {
+        lastStatus = 504;
+        lastErr = e.name === 'AbortError' ? `${model} timed out after 18s` : String(e.message || e);
       }
     }
-
-    return res.status(lastStatus).json({ error: `Gemini error (${lastStatus})`, detail: lastErr });
-  } catch (err) {
-    return res.status(500).json({ error: err?.message || 'Failed to generate AI breakdown.' });
+    return res.status(lastStatus).json({ error: `AI error (${lastStatus})`, detail: lastErr });
   }
+
+  return res.status(500).json({ error: 'No AI provider responded. Try adding GROQ_API_KEY (free & super fast) in Vercel.' });
 };

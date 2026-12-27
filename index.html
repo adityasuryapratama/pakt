@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <div class="app">
@@ -192,6 +192,8 @@
             <button class="ghost-btn" id="openPlanBtn" type="button" data-i18n="planBtn">Auto-split</button>
             <button class="ghost-btn" id="openInviteBtn" type="button" data-i18n="inviteBtn">Invite</button>
             <button class="ghost-btn" id="openSpinBtn" type="button" data-i18n="spinBtn">Spin all</button>
+            <button class="ghost-btn" id="archiveGroupDirectBtn" type="button">Archive</button>
+            <button class="ghost-btn group-del-chip" id="deleteGroupDirectBtn" type="button">Delete</button>
           </div>
         </div>
 
@@ -229,6 +231,15 @@
         </form>
 
         <div class="row-list" id="groupTaskRows"></div>
+
+        <!-- Archived Groups Strip (shown only when non-empty) -->
+        <div id="archivedGroupsWrap" style="display:none;margin-top:20px">
+          <div class="divider"></div>
+          <div class="section-label-row">
+            <span class="section-label" id="archivedGroupsLabel">Archived</span>
+          </div>
+          <div id="archivedGroupsList" class="row-list"></div>
+        </div>
       </section>
 
       <!-- TAB 3: TASKS & CALENDAR -->
@@ -247,6 +258,13 @@
 
         <!-- Cross-group focus summary -->
         <div class="focus-summary" id="focusSummaryBox"></div>
+
+        <!-- Group Tasks assigned to you (synced live from Groups) -->
+        <div class="section-label-row" style="margin-top:16px">
+          <span class="section-label" id="myGroupTasksLabel">From your groups</span>
+          <span class="meta tabular" id="myGroupTasksRatio">0/0</span>
+        </div>
+        <div class="row-list" id="myGroupTaskRows"></div>
 
         <div class="divider"></div>
 
@@ -885,11 +903,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=33"></script>
+  <script src="app.js?v=34"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=28"></script>
+  <script src="firebase-app.js?v=29"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

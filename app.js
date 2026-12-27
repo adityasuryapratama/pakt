@@ -1131,7 +1131,7 @@ function renderFeed() {
             ? `<button class="sound-fab ${isPlaying ? 'playing' : ''}" data-toggle-audio="${p.id}" type="button" aria-label="Toggle song sound">${soundIcon}</button>`
             : '';
           const media = p.imageData
-            ? `<div class="entry-media" data-dbl-like="${p.id}">${soundFab}<img src="${p.imageData}" alt="" /><div class="media-pill">${esc(p.taskTitle)}</div></div>`
+            ? `<div class="entry-media is-photo" data-dbl-like="${p.id}">${soundFab}<img src="${p.imageData}" alt="" /><div class="media-pill">${esc(p.taskTitle)}</div></div>`
             : `<div class="entry-media" data-dbl-like="${p.id}">${soundFab}<div class="entry-text-card"><span class="eyebrow">${esc(grp ? grp.name : 'PERSONAL')}</span><div class="entry-quote">${esc(p.caption)}</div><span class="eyebrow">${esc(p.taskTitle)}</span></div></div>`;
           const tagsHtml = (p.taggedIds || []).length
             ? `<div class="entry-tags">${p.taggedIds.map((tid) => `<span class="tag-pill">@${esc(getMember(tid).name.toLowerCase())}</span>`).join('')}</div>`
@@ -1174,6 +1174,9 @@ function renderFeed() {
                 <button class="act-btn ${p.reposted ? 'reposted' : ''}" data-repost="${p.id}" type="button">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                   <span class="tabular">${p.reposts || 0}</span>
+                </button>
+                <button class="act-btn" data-share-post="${p.id}" type="button" aria-label="Share BeReal-style card" style="margin-left:auto">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 </button>
               </div>
             </article>`;
@@ -1791,6 +1794,12 @@ document.addEventListener('click', (e) => {
     return renderYou();
   }
 
+  const sh = e.target.closest('[data-share-post]');
+  if (sh) {
+    const post = state.posts.find((x) => x.id === sh.dataset.sharePost);
+    return sharePostAsBeRealCard(post);
+  }
+
   const cm = e.target.closest('[data-comment-post]');
   if (cm) return renderCommentsSheet(cm.dataset.commentPost);
 
@@ -2143,6 +2152,116 @@ document.getElementById('svCloseBtn')?.addEventListener('click', closeStoryViewe
 document.getElementById('svBody')?.addEventListener('click', () => { viewingStoryIdx += 1; renderStoryFrame(); });
 document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 document.getElementById('svViewProfileBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
+
+/* BeReal-Style Share Card Generator (PNG for IG Story / WhatsApp!) */
+async function sharePostAsBeRealCard(post) {
+  if (!post) return;
+  const author = getMember(post.authorId);
+  const W = 1080;
+  const H = 1480;
+  const c = document.createElement('canvas');
+  c.width = W;
+  c.height = H;
+  const ctx = c.getContext('2d');
+
+  // Deep clean dark background
+  ctx.fillStyle = '#0D0D0C';
+  ctx.fillRect(0, 0, W, H);
+
+  // Top author bar
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 34px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText(author.name || 'pakt user', 64, 96);
+  ctx.fillStyle = '#9A9891';
+  ctx.font = '500 26px Inter, sans-serif';
+  ctx.fillText(`${author.handle || ''} · ${post.taskTitle || 'Daily check-in'}`, 64, 134);
+
+  // Main rounded photo box
+  const px = 48;
+  const py = 172;
+  const pw = W - 96;
+  const ph = 980;
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(px, py, pw, ph, 44);
+  ctx.clip();
+  ctx.fillStyle = '#181816';
+  ctx.fillRect(px, py, pw, ph);
+
+  if (post.imageData) {
+    await new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => {
+        // Fit whole image inside card without cropping!
+        const scale = Math.min(pw / img.width, ph / img.height);
+        const dw = img.width * scale;
+        const dh = img.height * scale;
+        ctx.drawImage(img, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+        resolve();
+      };
+      img.onerror = resolve;
+      img.src = post.imageData;
+    });
+  } else {
+    ctx.fillStyle = '#1E1E1B';
+    ctx.fillRect(px, py, pw, ph);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 48px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText((post.caption || '').slice(0, 42), W / 2, py + ph / 2);
+    ctx.textAlign = 'left';
+  }
+
+  // Subtle bottom gradient & pakt. watermark
+  const grad = ctx.createLinearGradient(0, py + ph - 160, 0, py + ph);
+  grad.addColorStop(0, 'rgba(0,0,0,0)');
+  grad.addColorStop(1, 'rgba(0,0,0,0.62)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(px, py + ph - 160, pw, 160);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 42px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText('pakt.', W / 2, py + ph - 40);
+  ctx.restore();
+
+  // Timestamp line below photo (BeReal style)
+  const nowStr = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#9E9C95';
+  ctx.font = '500 26px Inter, sans-serif';
+  ctx.fillText(nowStr.replace(', ', ' · '), W / 2, py + ph + 62);
+
+  // Caption bold headline
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 50px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText((post.caption || '').slice(0, 34), W / 2, py + ph + 142);
+
+  // Optional song pill
+  if (post.song?.title) {
+    ctx.fillStyle = '#1DB954';
+    ctx.font = '600 28px Inter, sans-serif';
+    ctx.fillText(`♪ ${post.song.title} · ${post.song.artist || ''}`, W / 2, py + ph + 206);
+  }
+
+  c.toBlob(async (blob) => {
+    if (!blob) return;
+    const file = new File([blob], `pakt-${Date.now()}.png`, { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], title: 'pakt.', text: post.caption || '' });
+        return;
+      } catch {}
+    }
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pakt-${Date.now()}.png`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(state.lang === 'id' ? 'Kartu share disimpan!' : 'Share card saved!');
+  }, 'image/png');
+}
 
 /* Edit / Delete Post Handlers */
 document.getElementById('editPostForm')?.addEventListener('submit', (e) => {

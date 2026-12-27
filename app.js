@@ -261,6 +261,13 @@ const I18N = {
     orSingleSpin: 'Or spin one task',
     fairSpinDoneTitle: 'Fairly split!',
     fairSpinDoneSub: 'Everyone got a balanced load. Let’s build.',
+    searchUsersPh: 'Search name or @handle...',
+    editPostTitle: 'Edit post',
+    saveChangesBtn: 'Save changes',
+    deletePostBtn: 'Delete post',
+    postUpdated: 'Post updated',
+    postDeleted: 'Post deleted',
+    noUsersFound: 'No people found yet.',
     resetDemo: 'Clear local data',
     navFeed: 'Feed',
     navGroups: 'Groups',
@@ -447,6 +454,13 @@ const I18N = {
     orSingleSpin: 'Atau spin 1 tugas saja',
     fairSpinDoneTitle: 'Terbagi adil!',
     fairSpinDoneSub: 'Beban kerja semua anggota seimbang. Gas mulai!',
+    searchUsersPh: 'Cari nama atau @handle...',
+    editPostTitle: 'Edit postingan',
+    saveChangesBtn: 'Simpan perubahan',
+    deletePostBtn: 'Hapus postingan',
+    postUpdated: 'Postingan diperbarui',
+    postDeleted: 'Postingan dihapus',
+    noUsersFound: 'Belum ada pengguna ditemukan.',
     resetDemo: 'Hapus data lokal',
     navFeed: 'Feed',
     navGroups: 'Grup',
@@ -570,6 +584,8 @@ let selfieStream = null;
 let activeGroupTaskFilter = 'all';
 let lastTapTime = 0;
 let pendingPlanTasks = [];
+let editingPostId = null;
+let editingPostPrivacy = 'public';
 
 function stopSelfieCam() {
   if (selfieStream) {
@@ -1129,7 +1145,7 @@ function renderFeed() {
                     <div class="entry-meta">${grp ? esc(grp.course) + ' · ' : ''}${esc(p.timeLabel)}</div>
                   </div>
                 </div>
-                ${a.id !== state.userId ? `<button class="follow-btn ${a.following ? 'on' : ''}" data-follow="${a.id}" type="button">${a.following ? t('followingBtn') : t('follow')}</button>` : ''}
+                ${a.id !== state.userId ? `<button class="follow-btn ${a.following ? 'on' : ''}" data-follow="${a.id}" type="button">${a.following ? t('followingBtn') : t('follow')}</button>` : `<button class="post-more-btn" data-edit-post="${p.id}" type="button" aria-label="Edit or delete post">⋯</button>`}
               </div>
               ${media}
               ${p.imageData ? `<p class="entry-caption">${esc(p.caption)}</p>` : ''}
@@ -1354,8 +1370,8 @@ function renderYou() {
   grid.innerHTML = items.length
     ? items
         .map((p) => p.imageData
-          ? `<div class="pgrid-card"><img src="${p.imageData}" alt="" /></div>`
-          : `<div class="pgrid-card"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
+          ? `<div class="pgrid-card" data-edit-post="${p.id}"><img src="${p.imageData}" alt="" /></div>`
+          : `<div class="pgrid-card" data-edit-post="${p.id}"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
         .join('')
     : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${emptyText}</p>`;
 
@@ -1629,6 +1645,7 @@ document.addEventListener('click', (e) => {
     renderHeader();
     renderFeed();
     if (document.getElementById('socialSheet').classList.contains('open')) openSocial('following');
+    if (document.getElementById('searchUsersSheet').classList.contains('open')) renderUserSearchResults(document.getElementById('userSearchInput').value);
     return;
   }
 
@@ -1713,6 +1730,30 @@ document.addEventListener('click', (e) => {
   if (ppr) {
     selectedPostPrivacy = ppr.dataset.postPrivacy;
     document.querySelectorAll('[data-post-privacy]').forEach((b) => b.classList.toggle('active', b.dataset.postPrivacy === selectedPostPrivacy));
+    return;
+  }
+
+  const ep = e.target.closest('[data-edit-post]');
+  if (ep) {
+    const post = state.posts.find((x) => x.id === ep.dataset.editPost);
+    if (!post || post.authorId !== state.userId) return;
+    editingPostId = post.id;
+    editingPostPrivacy = post.visibility || 'public';
+    document.getElementById('editPostCaption').value = post.caption || '';
+    document.getElementById('editPostLink').value = post.link || '';
+    document.querySelectorAll('[data-edit-privacy]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.editPrivacy === editingPostPrivacy);
+    });
+    document.getElementById('editPostSheet').classList.add('open');
+    return;
+  }
+
+  const epr = e.target.closest('[data-edit-privacy]');
+  if (epr) {
+    editingPostPrivacy = epr.dataset.editPrivacy;
+    document.querySelectorAll('[data-edit-privacy]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.editPrivacy === editingPostPrivacy);
+    });
     return;
   }
 
@@ -1939,6 +1980,96 @@ document.getElementById('fairSpinAllBtn').addEventListener('click', () => {
   renderTasks();
   closeSheet('spinSheet');
   triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
+});
+
+/* Edit / Delete Post Handlers */
+document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const post = state.posts.find((p) => p.id === editingPostId);
+  if (!post) return;
+  post.caption = document.getElementById('editPostCaption').value.trim();
+  post.link = document.getElementById('editPostLink').value.trim();
+  post.visibility = editingPostPrivacy;
+  closeSheet('editPostSheet');
+  save();
+  renderFeed();
+  renderYou();
+  toast(t('postUpdated'));
+});
+
+document.getElementById('deletePostBtn')?.addEventListener('click', () => {
+  if (!editingPostId) return;
+  state.posts = state.posts.filter((p) => p.id !== editingPostId);
+  editingPostId = null;
+  closeSheet('editPostSheet');
+  save();
+  renderHeader();
+  renderFeed();
+  renderYou();
+  toast(t('postDeleted'));
+});
+
+/* Search Users & Connect (local + live Firestore users!) */
+async function renderUserSearchResults(query = '') {
+  const q = query.trim().toLowerCase();
+  const box = document.getElementById('userSearchResults');
+  const statusEl = document.getElementById('userSearchStatus');
+  if (!box) return;
+
+  // Merge Firestore public profiles into state.members if connected
+  if (window.paktFirebase?.db) {
+    if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Searching…'; }
+    try {
+      const snap = await window.paktFirebase.db.collection('users').limit(40).get();
+      snap.forEach((doc) => {
+        const d = doc.data();
+        const name = d.displayName || d.state?.members?.[0]?.name || '';
+        const handle = d.handle || d.state?.members?.[0]?.handle || '';
+        if (!name || doc.id === window.paktFirebase?.auth?.currentUser?.uid) return;
+        if (!state.members.some((m) => m.id === doc.id)) {
+          state.members.push({
+            id: doc.id,
+            name,
+            handle: handle || `@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+            following: false,
+            avatar: d.avatar || d.state?.members?.[0]?.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' },
+          });
+        }
+      });
+    } catch {}
+    if (statusEl) statusEl.style.display = 'none';
+  }
+
+  const list = state.members.filter((m) => {
+    if (m.id === state.userId) return false;
+    if (!q) return true;
+    return (m.name || '').toLowerCase().includes(q) || (m.handle || '').toLowerCase().includes(q);
+  });
+
+  box.innerHTML = list.length
+    ? list
+        .map((m) => `<div class="sheet-item">
+          <div class="sheet-item-left">
+            <div class="av-sm">${avatarWithWorkload(m)}</div>
+            <div>
+              <div class="entry-name">${esc(m.name)}</div>
+              <div class="entry-meta">${esc(m.handle)}</div>
+            </div>
+          </div>
+          <button class="follow-btn ${m.following ? 'on' : ''}" data-follow="${m.id}" type="button">${m.following ? t('followingBtn') : t('follow')}</button>
+        </div>`)
+        .join('')
+    : `<p class="meta" style="padding:12px 4px">${t('noUsersFound')}</p>`;
+}
+
+document.getElementById('openSearchUsersBtn')?.addEventListener('click', () => {
+  document.getElementById('searchUsersSheet').classList.add('open');
+  document.getElementById('userSearchInput').value = '';
+  renderUserSearchResults('');
+});
+
+document.getElementById('userSearchInput')?.addEventListener('input', (e) => {
+  renderUserSearchResults(e.target.value);
 });
 
 document.getElementById('openInviteBtn').addEventListener('click', () => {

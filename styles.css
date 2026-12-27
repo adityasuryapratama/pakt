@@ -3291,3 +3291,20 @@ button:active {
   gap: 8px;
   padding-left: 54px;
 }
+
+/* Show full uncropped photos in Feed (never slice top-left Dual Cam selfie!) */
+.entry-media.is-photo {
+  aspect-ratio: auto;
+  background: #0e0e0d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.entry-media.is-photo img {
+  width: 100%;
+  height: auto;
+  max-height: 540px;
+  object-fit: contain;
+  display: block;
+}

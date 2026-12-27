@@ -1485,16 +1485,18 @@ function renderTasks() {
   const gcMeta = document.getElementById('gcalStatusMeta');
   const gcBtn = document.getElementById('connectGcalBtn');
   const gcSync = document.getElementById('gcalSyncAllBtn');
+  const expBtn = document.getElementById('exportAllIcsBtn');
+  if (expBtn) expBtn.textContent = state.lang === 'id' ? 'Export .ics' : 'Export .ics';
   if (gcMeta) {
     gcMeta.textContent = gcalConnected
-      ? (state.lang === 'id' ? 'Terhubung — deadline otomatis masuk' : 'Connected — deadlines auto-sync')
-      : (state.lang === 'id' ? 'Belum terhubung — sambungkan sekali aja' : 'Not connected — auto-add deadlines');
+      ? (state.lang === 'id' ? 'Google Calendar terhubung — otomatis sinkron' : 'Google Calendar connected — auto-sync on')
+      : (state.lang === 'id' ? 'Import semua deadline sekali tap (tanpa login ulang)' : 'Import all deadlines in one tap (no warning screen)');
   }
   if (gcBtn) {
     gcBtn.textContent = gcalConnected
-      ? (state.lang === 'id' ? 'Putus' : 'Disconnect')
-      : (state.lang === 'id' ? 'Sambungkan' : 'Connect');
-    gcBtn.className = gcalConnected ? 'ghost-btn' : 'solid-btn';
+      ? (state.lang === 'id' ? 'Putus Google' : 'Disconnect Google')
+      : (state.lang === 'id' ? 'Google Sync' : 'Google Sync');
+    gcBtn.className = 'ghost-btn';
   }
   if (gcSync) {
     gcSync.style.display = gcalConnected ? '' : 'none';
@@ -1505,6 +1507,26 @@ function renderTasks() {
   if (fBox) {
     fBox.innerHTML = `<div><strong>${t('crossGroupLabel')}</strong><div class="meta">${myOpenGroupTasks} ${t('openTasksSuffix')}</div></div><span class="focus-summary-num">${myOpenGroupTasks}</span>`;
   }
+
+  // Update 3-stat dashboard summary
+  const totalOpenAll = myOpenGroupTasks + (state.personalTasks.length - done);
+  const totalAll = myGroupTasks.length + state.personalTasks.length;
+  const totalDoneAll = myGroupDone + done;
+  const donePct = totalAll ? Math.round((totalDoneAll / totalAll) * 100) : 0;
+  const dOpen = document.getElementById('dashOpenNum');
+  const dDone = document.getElementById('dashDoneNum');
+  const dGrp = document.getElementById('dashGroupsNum');
+  const dBar = document.getElementById('dashProgressBar');
+  const lOpen = document.getElementById('dashOpenLabel');
+  const lDone = document.getElementById('dashDoneLabel');
+  const lGrp = document.getElementById('dashGroupsLabel');
+  if (dOpen) dOpen.textContent = String(totalOpenAll);
+  if (dDone) dDone.textContent = `${donePct}%`;
+  if (dGrp) dGrp.textContent = String(activeGroupsList().length);
+  if (dBar) dBar.style.width = `${donePct}%`;
+  if (lOpen) lOpen.textContent = state.lang === 'id' ? 'Aktif' : 'Open';
+  if (lDone) lDone.textContent = state.lang === 'id' ? 'Selesai' : 'Done';
+  if (lGrp) lGrp.textContent = state.lang === 'id' ? 'Grup' : 'Groups';
 
   document.getElementById('personalTaskRows').innerHTML = state.personalTasks
     .map(
@@ -3232,6 +3254,64 @@ document.getElementById('addPersonalTaskForm').addEventListener('submit', async 
     if (res?.ok) toast(state.lang === 'id' ? 'Masuk ke Google Calendar!' : 'Added to Google Calendar!');
   }
 });
+
+function exportAllDeadlinesIcs() {
+  const events = [];
+  const fmt = (d) => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+  const clean = (s) => String(s || '').replace(/\r?\n/g, ' ').replace(/,/g, '\\,').replace(/;/g, '\\;');
+  const addEv = (title, due, desc) => {
+    if (!due) return;
+    const start = new Date(due);
+    if (Number.isNaN(start.getTime())) return;
+    const end = new Date(start.getTime() + 60 * 60 * 1000);
+    events.push([
+      'BEGIN:VEVENT',
+      `UID:pakt-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@pakt`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(start)}`,
+      `DTEND:${fmt(end)}`,
+      `SUMMARY:${clean(title)}`,
+      `DESCRIPTION:${clean(desc)}`,
+      'END:VEVENT',
+    ].join('\r\n'));
+  };
+
+  activeGroupsList().forEach((g) => {
+    (g.tasks || []).forEach((tk) => {
+      if (tk.status !== 'done' && (isMyTaskOwner(tk.ownerId) || !tk.ownerId)) {
+        addEv(`[${g.name}] ${tk.title}`, tk.due || (g.due ? `${g.due}T18:00` : ''), tk.note || `Group ${g.course}`);
+      }
+    });
+  });
+  state.personalTasks.forEach((tk) => {
+    if (!tk.done && tk.due) addEv(tk.title, tk.due, 'Personal task from pakt.');
+  });
+
+  if (!events.length) {
+    return toast(state.lang === 'id' ? 'Belum ada tugas ber-deadline untuk di-export' : 'No dated tasks to export yet');
+  }
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//pakt.//Student Planner//EN',
+    'CALSCALE:GREGORIAN',
+    ...events,
+    'END:VCALENDAR',
+  ].join('\r\n');
+  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'pakt-deadlines.ics';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  toast(state.lang === 'id' ? `${events.length} deadline siap dibuka di Kalender!` : `Exported ${events.length} deadlines to Calendar!`);
+}
+
+document.getElementById('exportAllIcsBtn')?.addEventListener('click', exportAllDeadlinesIcs);
+document.getElementById('settingsExportIcsBtn')?.addEventListener('click', exportAllDeadlinesIcs);
 
 document.getElementById('connectGcalBtn')?.addEventListener('click', async () => {
   if (!window.paktFirebase) return;

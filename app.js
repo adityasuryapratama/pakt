@@ -1551,6 +1551,13 @@ function renderYou() {
   document.querySelectorAll('[data-set-privacy]').forEach((b) => {
     b.classList.toggle('active', b.dataset.setPrivacy === (state.defaultPrivacy || 'public'));
   });
+  const gcConnected = Boolean(window.paktFirebase?.getGcalToken?.());
+  const sGcMeta = document.getElementById('settingsGcalMeta');
+  const sGcSync = document.getElementById('settingsGcalSyncBtn');
+  if (sGcMeta) sGcMeta.textContent = gcConnected ? (state.lang === 'id' ? 'Terhubung ›' : 'Connected ›') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
+  if (sGcSync) sGcSync.style.display = gcConnected ? '' : 'none';
+  const pGcMeta = document.getElementById('permGcalMeta');
+  if (pGcMeta) pGcMeta.textContent = gcConnected ? (state.lang === 'id' ? 'Terhubung ✓' : 'Connected ✓') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
   const spMeta = document.getElementById('spotifyStatusMeta');
   if (spMeta) spMeta.textContent = state.spotifyConnected ? t('spotifyConnected') : t('spotifyConnect');
 
@@ -3551,14 +3558,91 @@ document.getElementById('obFinishBtn').addEventListener('click', () => {
   state.activeTab = focusTabMap[state.focus] || 'feed';
   save();
   renderAll();
+  setTimeout(maybeShowPermissionsPrompt, 450);
+});
+
+async function requestCameraPermissionOnly() {
+  try {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      toast(state.lang === 'id' ? 'Browser tidak mendukung kamera' : 'Camera not supported in this browser');
+      return;
+    }
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true });
+    stream.getTracks().forEach((tr) => tr.stop());
+    try { localStorage.setItem('pakt_cam_allowed', '1'); } catch {}
+    updatePermissionLabels();
+    toast(state.lang === 'id' ? 'Izin kamera aktif!' : 'Camera allowed!');
+  } catch {
+    toast(state.lang === 'id' ? 'Izin kamera ditolak di browser/HP' : 'Camera permission denied');
+  }
+}
+
+function updatePermissionLabels() {
+  const camOk = localStorage.getItem('pakt_cam_allowed') === '1';
+  const gcOk = Boolean(window.paktFirebase?.getGcalToken?.());
+  const c1 = document.getElementById('settingsCamMeta');
+  const c2 = document.getElementById('permCamMeta');
+  const g1 = document.getElementById('settingsGcalMeta');
+  const g2 = document.getElementById('permGcalMeta');
+  const sSync = document.getElementById('settingsGcalSyncBtn');
+  if (c1) c1.textContent = camOk ? (state.lang === 'id' ? 'Diizinkan ✓' : 'Allowed ✓') : (state.lang === 'id' ? 'Izinkan ›' : 'Allow ›');
+  if (c2) c2.textContent = camOk ? (state.lang === 'id' ? 'Diizinkan ✓' : 'Allowed ✓') : (state.lang === 'id' ? 'Izinkan ›' : 'Allow ›');
+  if (g1) g1.textContent = gcOk ? (state.lang === 'id' ? 'Terhubung ✓' : 'Connected ✓') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
+  if (g2) g2.textContent = gcOk ? (state.lang === 'id' ? 'Terhubung ✓' : 'Connected ✓') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
+  if (sSync) sSync.style.display = gcOk ? '' : 'none';
+}
+
+function maybeShowPermissionsPrompt() {
+  try {
+    if (localStorage.getItem('pakt_perms_asked_v1') === '1') return;
+    localStorage.setItem('pakt_perms_asked_v1', '1');
+  } catch { return; }
+  const sheet = document.getElementById('permissionsSheet');
+  if (!sheet) return;
+  const titleEl = document.getElementById('permSheetTitle');
+  const subEl = document.getElementById('permSheetSub');
+  const doneEl = document.getElementById('permDoneBtn');
+  if (titleEl) titleEl.textContent = state.lang === 'id' ? 'Izin cepat' : 'Quick setup';
+  if (subEl) subEl.textContent = state.lang === 'id'
+    ? 'Izinkan kamera & Google Calendar sekarang supaya check-in dan deadline jalan otomatis. Bisa diubah kapan aja di Settings.'
+    : 'Allow camera & Google Calendar now so check-ins and deadlines work automatically. You can always change these in Settings.';
+  if (doneEl) doneEl.textContent = state.lang === 'id' ? 'Lanjut ke pakt.' : 'Continue to pakt.';
+  updatePermissionLabels();
+  sheet.classList.add('open');
+}
+
+document.getElementById('settingsCamBtn')?.addEventListener('click', requestCameraPermissionOnly);
+document.getElementById('permCamBtn')?.addEventListener('click', requestCameraPermissionOnly);
+document.getElementById('settingsGcalBtn')?.addEventListener('click', async () => {
+  if (!window.paktFirebase) return;
+  if (window.paktFirebase.getGcalToken?.()) window.paktFirebase.disconnectGoogleCalendar();
+  else await window.paktFirebase.connectGoogleCalendar();
+  updatePermissionLabels();
+});
+document.getElementById('permGcalBtn')?.addEventListener('click', async () => {
+  if (!window.paktFirebase) return;
+  await window.paktFirebase.connectGoogleCalendar();
+  updatePermissionLabels();
+});
+document.getElementById('settingsGcalSyncBtn')?.addEventListener('click', () => {
+  document.getElementById('gcalSyncAllBtn')?.click();
+});
+document.getElementById('permDoneBtn')?.addEventListener('click', () => {
+  document.getElementById('permissionsSheet')?.classList.remove('open');
 });
 document.getElementById('openSettingsBtn').addEventListener('click', () => {
   closeSheet('settingsHubSheet');
   document.getElementById('acctEmailDisplay').textContent = state.accountEmail || 'raka@campus.edu';
   document.getElementById('settingsSheet').classList.add('open');
 });
-document.getElementById('openSettingsHubBtn').addEventListener('click', () => document.getElementById('settingsHubSheet').classList.add('open'));
-document.getElementById('openSettingsHubBtn2').addEventListener('click', () => document.getElementById('settingsHubSheet').classList.add('open'));
+document.getElementById('openSettingsHubBtn').addEventListener('click', () => {
+  updatePermissionLabels();
+  document.getElementById('settingsHubSheet').classList.add('open');
+});
+document.getElementById('openSettingsHubBtn2').addEventListener('click', () => {
+  updatePermissionLabels();
+  document.getElementById('settingsHubSheet').classList.add('open');
+});
 document.getElementById('charRandomizeBtn').addEventListener('click', () => {
   getMe().avatar.custom2D = null;
   getMe().avatar.useRealPhoto = false;

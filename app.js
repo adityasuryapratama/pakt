@@ -2496,16 +2496,21 @@ document.getElementById('userSearchInput')?.addEventListener('input', (e) => {
   renderUserSearchResults(e.target.value);
 });
 
-function renderInviteFriends() {
+function renderInviteFriends(query = '') {
   const g = getGroup();
   const box = document.getElementById('inviteFriendsList');
   if (!box || !g) return;
-  const followed = state.members.filter((m) => m.id !== state.userId && m.following);
-  if (!followed.length) {
-    box.innerHTML = `<p class="meta" style="padding:4px 0">${state.lang === 'id' ? 'Belum ada teman yang kamu ikuti. Cari lewat ikon 🔍 dulu.' : 'No followed friends yet. Use Search 🔍 first.'}</p>`;
+  const q = query.trim().toLowerCase();
+  const candidates = state.members.filter((m) => {
+    if (m.id === state.userId) return false;
+    if (q) return (m.name || '').toLowerCase().includes(q) || (m.handle || '').toLowerCase().includes(q);
+    return true;
+  });
+  if (!candidates.length) {
+    box.innerHTML = `<p class="meta" style="padding:6px 0">${t('noUsersFound')}</p>`;
     return;
   }
-  box.innerHTML = followed
+  box.innerHTML = candidates
     .map((m) => {
       const inGrp = g.memberIds.includes(m.id);
       return `<div class="sheet-item">
@@ -2521,6 +2526,10 @@ function renderInviteFriends() {
     })
     .join('');
 }
+
+document.getElementById('inviteSearchInput')?.addEventListener('input', (e) => {
+  renderInviteFriends(e.target.value);
+});
 
 document.addEventListener('click', (e) => {
   const inv = e.target.closest('[data-invite-member]');
@@ -2571,7 +2580,7 @@ document.getElementById('copyInviteBtn').addEventListener('click', async () => {
   toast(t('copiedToast'));
 });
 
-document.getElementById('addMemberQuickForm').addEventListener('submit', (e) => {
+document.getElementById('addMemberQuickForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = document.getElementById('quickMemberInput');
   const nm = inp.value.trim();

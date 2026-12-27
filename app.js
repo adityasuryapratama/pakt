@@ -2153,46 +2153,109 @@ document.getElementById('svBody')?.addEventListener('click', () => { viewingStor
 document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 document.getElementById('svViewProfileBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 
-/* BeReal-Style Share Card Generator (PNG for IG Story / WhatsApp!) */
+/* Original pakt. Signature Share Card (Warm Ember Gradient + Cream Polaroid Collector Ticket!) */
 async function sharePostAsBeRealCard(post) {
   if (!post) return;
   const author = getMember(post.authorId);
   const W = 1080;
-  const H = 1480;
+  const H = 1920;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Deep clean dark background
-  ctx.fillStyle = '#0D0D0C';
+  // 1. Vibrant Signature pakt. Sunset Ember Gradient Backdrop
+  const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, '#FF8A50');
+  bgGrad.addColorStop(0.5, '#E54D2E');
+  bgGrad.addColorStop(1, '#A62B16');
+  ctx.fillStyle = bgGrad;
   ctx.fillRect(0, 0, W, H);
 
-  // Top author bar
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '700 34px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText(author.name || 'pakt user', 64, 96);
-  ctx.fillStyle = '#9A9891';
-  ctx.font = '500 26px Inter, sans-serif';
-  ctx.fillText(`${author.handle || ''} · ${post.taskTitle || 'Daily check-in'}`, 64, 134);
+  // Soft warm ambient glow orbs
+  const orb1 = ctx.createRadialGradient(180, 260, 20, 180, 260, 420);
+  orb1.addColorStop(0, 'rgba(255, 224, 178, 0.42)');
+  orb1.addColorStop(1, 'rgba(255, 224, 178, 0)');
+  ctx.fillStyle = orb1;
+  ctx.fillRect(0, 0, W, H);
 
-  // Main rounded photo box
-  const px = 48;
-  const py = 172;
-  const pw = W - 96;
-  const ph = 980;
+  const orb2 = ctx.createRadialGradient(920, 1620, 20, 920, 1620, 460);
+  orb2.addColorStop(0, 'rgba(255, 195, 130, 0.28)');
+  orb2.addColorStop(1, 'rgba(255, 195, 130, 0)');
+  ctx.fillStyle = orb2;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle editorial dot grid
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let gx = 40; gx < W; gx += 48) {
+    for (let gy = 40; gy < H; gy += 48) {
+      ctx.beginPath();
+      ctx.arc(gx, gy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // 2. Subtle tilted Cream Polaroid Card with soft shadow
+  ctx.save();
+  ctx.translate(W / 2, H / 2 - 20);
+  ctx.rotate(-0.025);
+
+  const cw = 900;
+  const ch = 1280;
+  const cx0 = -cw / 2;
+  const cy0 = -ch / 2;
+
+  ctx.shadowColor = 'rgba(55, 12, 4, 0.34)';
+  ctx.shadowBlur = 64;
+  ctx.shadowOffsetY = 28;
+  ctx.beginPath();
+  ctx.roundRect(cx0, cy0, cw, ch, 48);
+  ctx.fillStyle = '#FFFBF5';
+  ctx.fill();
+  ctx.shadowColor = 'transparent';
+
+  // Decorative translucent masking tape at top center
+  ctx.save();
+  ctx.translate(0, cy0 - 12);
+  ctx.rotate(0.04);
+  ctx.fillStyle = 'rgba(255, 240, 204, 0.72)';
+  ctx.fillRect(-95, -24, 190, 48);
+  ctx.restore();
+
+  // Top brand row inside card
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#E54D2E';
+  ctx.font = '800 44px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText('pakt.', cx0 + 48, cy0 + 82);
+
+  // Streak pill badge (top right of card)
+  const streakTxt = `STREAK · ${state.streak || 0}`;
+  ctx.font = '700 22px Inter, sans-serif';
+  const pillW = ctx.measureText(streakTxt).width + 44;
+  ctx.beginPath();
+  ctx.roundRect(cx0 + cw - 48 - pillW, cy0 + 44, pillW, 46, 23);
+  ctx.fillStyle = '#FFF0EB';
+  ctx.fill();
+  ctx.fillStyle = '#E54D2E';
+  ctx.textAlign = 'center';
+  ctx.fillText(streakTxt, cx0 + cw - 48 - pillW / 2, cy0 + 75);
+
+  // Full uncropped Photo Frame
+  const px = cx0 + 44;
+  const py = cy0 + 122;
+  const pw = cw - 88;
+  const ph = 840;
   ctx.save();
   ctx.beginPath();
-  ctx.roundRect(px, py, pw, ph, 44);
+  ctx.roundRect(px, py, pw, ph, 32);
   ctx.clip();
-  ctx.fillStyle = '#181816';
+  ctx.fillStyle = '#141413';
   ctx.fillRect(px, py, pw, ph);
 
   if (post.imageData) {
     await new Promise((resolve) => {
       const img = new Image();
       img.onload = () => {
-        // Fit whole image inside card without cropping!
         const scale = Math.min(pw / img.width, ph / img.height);
         const dw = img.width * scale;
         const dh = img.height * scale;
@@ -2203,46 +2266,57 @@ async function sharePostAsBeRealCard(post) {
       img.src = post.imageData;
     });
   } else {
-    ctx.fillStyle = '#1E1E1B';
+    ctx.fillStyle = '#F2EDE4';
     ctx.fillRect(px, py, pw, ph);
-    ctx.fillStyle = '#FFFFFF';
-    ctx.font = '700 48px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillStyle = '#1C1917';
+    ctx.font = '700 46px "Plus Jakarta Sans", Inter, sans-serif';
     ctx.textAlign = 'center';
-    ctx.fillText((post.caption || '').slice(0, 42), W / 2, py + ph / 2);
-    ctx.textAlign = 'left';
+    ctx.fillText((post.caption || '').slice(0, 32), 0, py + ph / 2);
   }
-
-  // Subtle bottom gradient & pakt. watermark
-  const grad = ctx.createLinearGradient(0, py + ph - 160, 0, py + ph);
-  grad.addColorStop(0, 'rgba(0,0,0,0)');
-  grad.addColorStop(1, 'rgba(0,0,0,0.62)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(px, py + ph - 160, pw, 160);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 42px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText('pakt.', W / 2, py + ph - 40);
   ctx.restore();
 
-  // Timestamp line below photo (BeReal style)
-  const nowStr = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(':', '.');
-  ctx.textAlign = 'center';
-  ctx.fillStyle = '#9E9C95';
-  ctx.font = '500 26px Inter, sans-serif';
-  ctx.fillText(nowStr.replace(', ', ' · '), W / 2, py + ph + 62);
-
-  // Caption bold headline
-  ctx.fillStyle = '#FFFFFF';
+  // Caption (auto word-wrap, clean dark warm ink)
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#1C1917';
   ctx.font = '800 50px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText((post.caption || '').slice(0, 34), W / 2, py + ph + 142);
+  const words = (post.caption || '').split(' ');
+  let line = '';
+  let ty = py + ph + 86;
+  let linesDrawn = 0;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (ctx.measureText(test).width > pw - 10 && line) {
+      ctx.fillText(line, px + 6, ty);
+      line = w;
+      ty += 58;
+      linesDrawn += 1;
+      if (linesDrawn >= 2) break;
+    } else {
+      line = test;
+    }
+  }
+  if (line && linesDrawn < 2) ctx.fillText(line, px + 6, ty);
 
-  // Optional song pill
+  // Meta row (author + date)
+  const nowStr = new Date().toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(':', '.');
+  ctx.fillStyle = '#7A7168';
+  ctx.font = '600 26px Inter, sans-serif';
+  ctx.fillText(`${author.handle || '@pakt'}  ·  ${post.taskTitle || 'Check-in'}  ·  ${nowStr}`, px + 6, cy0 + ch - 86);
+
+  // Optional song tag line
   if (post.song?.title) {
     ctx.fillStyle = '#1DB954';
-    ctx.font = '600 28px Inter, sans-serif';
-    ctx.fillText(`♪ ${post.song.title} · ${post.song.artist || ''}`, W / 2, py + ph + 206);
+    ctx.font = '700 26px Inter, sans-serif';
+    ctx.fillText(`♪  ${post.song.title} — ${post.song.artist || ''}`, px + 6, cy0 + ch - 42);
   }
+
+  ctx.restore();
+
+  // Subtle bottom URL stamp outside card
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.85)';
+  ctx.font = '600 26px Inter, sans-serif';
+  ctx.fillText('pakt-weld.vercel.app', W / 2, H - 140);
 
   c.toBlob(async (blob) => {
     if (!blob) return;

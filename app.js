@@ -3118,7 +3118,7 @@ document.getElementById('svBody')?.addEventListener('click', () => { viewingStor
 document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 document.getElementById('svViewProfileBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 
-/* Ultra-Minimal Editorial Share Card (Kinfolk / VSCO / Linear aesthetic — zero tilt, zero emojis) */
+/* Frosted-Glass Ambient IG Story Share Card (1080×1920, matches 1:1 Dual Cam!) */
 async function sharePostAsBeRealCard(post) {
   if (!post) return;
   const author = getMember(post.authorId);
@@ -3129,28 +3129,6 @@ async function sharePostAsBeRealCard(post) {
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Pure matte off-black canvas (timeless, calm, never loud)
-  ctx.fillStyle = '#0F0F0E';
-  ctx.fillRect(0, 0, W, H);
-
-  const margin = 84;
-  const innerW = W - margin * 2;
-
-  // Quiet top header row
-  const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#F5F4F0';
-  ctx.font = '700 30px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText('pakt.', margin, 210);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#85837E';
-  ctx.font = '500 21px Inter, sans-serif';
-  ctx.fillText(dateStr, W - margin, 210);
-
-  // Straight, uncropped photo frame (clean subtle radius)
-  const py = 256;
-  let ph = 1080;
   let loadedImg = null;
   if (post.imageData) {
     loadedImg = await new Promise((resolve) => {
@@ -3161,57 +3139,146 @@ async function sharePostAsBeRealCard(post) {
     });
   }
 
-  let drawX = margin;
-  let drawW = innerW;
+  // 1. Rich ambient blurred backdrop (never flat black or empty!)
+  ctx.fillStyle = '#0B0B0C';
+  ctx.fillRect(0, 0, W, H);
   if (loadedImg) {
-    // Match frame aspect ratio EXACTLY to the photo so there are ZERO black bars AND ZERO cropping!
-    const natRatio = loadedImg.height / loadedImg.width;
-    ph = Math.round(innerW * natRatio);
-    if (ph > 1180) {
-      ph = 1180;
-      drawW = Math.round(ph / natRatio);
-      drawX = Math.round((W - drawW) / 2);
-    }
+    ctx.save();
+    try {
+      ctx.filter = 'blur(88px) brightness(0.46) saturate(1.35)';
+    } catch {}
+    const bgScale = Math.max(W / loadedImg.width, H / loadedImg.height) * 1.15;
+    const bw = loadedImg.width * bgScale;
+    const bh = loadedImg.height * bgScale;
+    ctx.drawImage(loadedImg, (W - bw) / 2, (H - bh) / 2, bw, bh);
+    ctx.restore();
+  } else {
+    const glow = ctx.createRadialGradient(W * 0.5, H * 0.34, 80, W * 0.5, H * 0.45, 760);
+    glow.addColorStop(0, 'rgba(229, 77, 46, 0.38)');
+    glow.addColorStop(0.55, 'rgba(60, 44, 52, 0.28)');
+    glow.addColorStop(1, 'rgba(10, 10, 11, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // Soft editorial vignette for guaranteed legibility
+  const vig = ctx.createLinearGradient(0, 0, 0, H);
+  vig.addColorStop(0, 'rgba(0,0,0,0.32)');
+  vig.addColorStop(0.5, 'rgba(0,0,0,0.18)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.56)');
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Elevated frosted-glass card container
+  const cardX = 76;
+  const cardW = W - cardX * 2;
+  const cardY = 238;
+  const cardH = 1368;
+  const cardR = 50;
+
+  ctx.save();
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
+  ctx.shadowBlur = 64;
+  ctx.shadowOffsetY = 24;
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+  ctx.fill();
+  ctx.restore();
+
+  // Glass top sheen gradient + crisp highlight rim
+  const sheen = ctx.createLinearGradient(cardX, cardY, cardX, cardY + cardH);
+  sheen.addColorStop(0, 'rgba(255,255,255,0.14)');
+  sheen.addColorStop(0.35, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(1, 'rgba(0,0,0,0.16)');
+  ctx.fillStyle = sheen;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.24)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
+  ctx.stroke();
+
+  // 3. Top header row inside glass card: "pakt." + frosted date/handle pill
+  const innerPad = 50;
+  const innerX = cardX + innerPad;
+  const innerW = cardW - innerPad * 2;
+  const headY = cardY + 96;
+
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '800 44px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText('pakt', innerX, headY);
+  const paktW = ctx.measureText('pakt').width;
+  ctx.fillStyle = '#E54D2E';
+  ctx.fillText('.', innerX + paktW, headY);
+
+  const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
+  const handleTxt = `${author.handle || '@pakt'}  ·  ${dateStr}`;
+  ctx.font = '600 24px Inter, sans-serif';
+  const hpW = ctx.measureText(handleTxt).width + 44;
+  const hpH = 52;
+  const hpX = innerX + innerW - hpW;
+  const hpY = headY - 36;
+  ctx.fillStyle = 'rgba(255,255,255,0.13)';
+  ctx.beginPath();
+  ctx.roundRect(hpX, hpY, hpW, hpH, 999);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.fillText(handleTxt, hpX + hpW / 2, hpY + 34);
+
+  // 4. Hero 1:1 photo frame (matches our Snapchat-style Dual Cam 100%!)
+  const photoY = cardY + 148;
+  const photoSize = innerW;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.38)';
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 14;
+  ctx.beginPath();
+  ctx.roundRect(innerX, photoY, photoSize, photoSize, 36);
+  ctx.fillStyle = '#141416';
+  ctx.fill();
+  ctx.restore();
+
+  if (loadedImg) {
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(drawX, py, drawW, ph, 16);
+    ctx.roundRect(innerX, photoY, photoSize, photoSize, 36);
     ctx.clip();
-    ctx.drawImage(loadedImg, drawX, py, drawW, ph);
+    drawCoverImage(ctx, loadedImg, innerX, photoY, photoSize, photoSize);
     ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.1)';
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.roundRect(drawX, py, drawW, ph, 16);
-    ctx.stroke();
   } else {
-    ph = 860;
-    ctx.fillStyle = '#181816';
-    ctx.beginPath();
-    ctx.roundRect(margin, py, innerW, ph, 14);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-    ctx.lineWidth = 1.5;
-    ctx.stroke();
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#F5F4F0';
-    ctx.font = '600 44px "Plus Jakarta Sans", Inter, sans-serif';
-    ctx.fillText((post.caption || '').slice(0, 34), margin + 56, py + ph / 2);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = '700 48px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillText((post.caption || 'pakt.').slice(0, 26), W / 2, photoY + photoSize / 2 + 16);
   }
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(innerX, photoY, photoSize, photoSize, 36);
+  ctx.stroke();
 
-  // Clean bottom editorial block
-  let ty = py + ph + 78;
+  // 5. Caption + frosted-glass metadata pills
+  let ty = photoY + photoSize + 84;
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#F5F4F0';
-  ctx.font = '600 42px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillStyle = '#FFFFFF';
+  ctx.font = '700 42px "Plus Jakarta Sans", Inter, sans-serif';
   const words = (post.caption || '').split(' ');
   let line = '';
   let drawn = 0;
   for (const w of words) {
     const test = line ? `${line} ${w}` : w;
     if (ctx.measureText(test).width > innerW && line) {
-      ctx.fillText(line, margin, ty);
+      ctx.fillText(line, innerX, ty);
       line = w;
-      ty += 52;
+      ty += 54;
       drawn += 1;
       if (drawn >= 2) break;
     } else {
@@ -3219,28 +3286,59 @@ async function sharePostAsBeRealCard(post) {
     }
   }
   if (line && drawn < 2) {
-    ctx.fillText(line, margin, ty);
-    ty += 52;
+    ctx.fillText(line, innerX, ty);
+    ty += 54;
   }
 
-  // Subtle hairline divider
-  const divY = ty + 18;
-  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(margin, divY);
-  ctx.lineTo(W - margin, divY);
-  ctx.stroke();
+  // Frosted-glass pill row (Spotify song + task)
+  let px = innerX;
+  const pillY = ty + 20;
+  const pillH = 62;
+  ctx.font = '600 24px Inter, sans-serif';
 
-  // Bottom metadata row (quiet, balanced, no emojis)
-  ctx.fillStyle = '#A19F99';
-  ctx.font = '500 24px Inter, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.fillText(author.handle || '@pakt', margin, divY + 46);
+  if (post.song?.title) {
+    const sLabel = `${post.song.artist ? `${post.song.artist} — ` : ''}${post.song.title}`.slice(0, 32);
+    const sw = Math.min(innerW, ctx.measureText(sLabel).width + 80);
+    ctx.fillStyle = 'rgba(255,255,255,0.13)';
+    ctx.beginPath();
+    ctx.roundRect(px, pillY, sw, pillH, 999);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    // Spotify green dot
+    ctx.fillStyle = '#1DB954';
+    ctx.beginPath();
+    ctx.arc(px + 30, pillY + pillH / 2, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(sLabel, px + 54, pillY + 39);
+    px += sw + 14;
+  }
 
-  ctx.textAlign = 'right';
-  const rightMeta = post.song?.title ? `${post.song.title} — ${post.song.artist || ''}` : (post.taskTitle || '');
-  ctx.fillText(rightMeta.slice(0, 38), W - margin, divY + 46);
+  if (post.taskTitle) {
+    const tLabel = `▸ ${post.taskTitle}`.slice(0, 26);
+    const tw = ctx.measureText(tLabel).width + 48;
+    const drawY = px + tw > innerX + innerW && px > innerX ? pillY + pillH + 14 : pillY;
+    const drawX = drawY === pillY ? px : innerX;
+    ctx.fillStyle = 'rgba(255,255,255,0.11)';
+    ctx.beginPath();
+    ctx.roundRect(drawX, drawY, Math.min(tw, innerW), pillH, 999);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(255,255,255,0.9)';
+    ctx.fillText(tLabel, drawX + 24, drawY + 39);
+  }
+
+  // 6. Quiet editorial footer below glass card
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.font = '600 24px Inter, sans-serif';
+  ctx.fillText('pakt.  ·  promise you actually keep', W / 2, cardY + cardH + 92);
 
   c.toBlob(async (blob) => {
     if (!blob) return;

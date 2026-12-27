@@ -31,35 +31,49 @@ Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 cl
 Respond strictly in ${languageName}. Return ONLY a JSON object: {"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"note":"1-sentence scope","subtasks":["step 1","step 2","step 3"]}]}.
 ${text ? `Brief:\n${text}` : ''}`;
 
-  // 1. If GROQ_API_KEY is configured and input is text, use Groq Llama 3.3 70B (~0.3s blazing fast!)
+  // 1. If GROQ_API_KEY is configured and input is text, use Groq (~0.3s blazing fast!)
+  let groqErr = '';
   if (groqKey && text && !pdfBase64) {
-    try {
-      const gRes = await fetchWithTimeout(
-        'https://api.groq.com/openai/v1/chat/completions',
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${groqKey}`,
+    const groqModels = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    for (const model of groqModels) {
+      try {
+        const gRes = await fetchWithTimeout(
+          'https://api.groq.com/openai/v1/chat/completions',
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${groqKey}`,
+            },
+            body: JSON.stringify({
+              model,
+              temperature: 0.3,
+              response_format: { type: 'json_object' },
+              messages: [{ role: 'user', content: prompt }],
+            }),
           },
-          body: JSON.stringify({
-            model: 'llama-3.3-70b-versatile',
-            temperature: 0.3,
-            response_format: { type: 'json_object' },
-            messages: [{ role: 'user', content: prompt }],
-          }),
-        },
-        12000
-      );
-      if (gRes.ok) {
-        const d = await gRes.json();
-        const raw = d?.choices?.[0]?.message?.content || '{}';
-        const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed.tasks) && parsed.tasks.length) {
-          return res.status(200).json({ tasks: parsed.tasks, model: 'groq-llama-3.3-70b' });
+          12000
+        );
+        if (gRes.ok) {
+          const d = await gRes.json();
+          const raw = d?.choices?.[0]?.message?.content || '{}';
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.tasks) && parsed.tasks.length) {
+            return res.status(200).json({ tasks: parsed.tasks, model: `groq-${model}` });
+          }
+          groqErr = `Groq ${model} returned empty tasks`;
+        } else {
+          const errText = (await gRes.text().catch(() => '')).slice(0, 220);
+          groqErr = `Groq ${model} (${gRes.status}): ${errText}`;
         }
+      } catch (e) {
+        groqErr = `Groq ${model}: ${e.name === 'AbortError' ? 'timeout 12s' : String(e.message || e)}`;
       }
-    } catch {}
+    }
+    // If no Gemini key fallback, return Groq's exact error immediately
+    if (!geminiKey) {
+      return res.status(502).json({ error: 'Groq AI error', detail: groqErr });
+    }
   }
 
   // 2. Otherwise use Gemini with strict 15s AbortController timeout so it NEVER hangs to 504
@@ -108,7 +122,10 @@ ${text ? `Brief:\n${text}` : ''}`;
         lastErr = e.name === 'AbortError' ? `${model} timed out after 18s` : String(e.message || e);
       }
     }
-    return res.status(lastStatus).json({ error: `AI error (${lastStatus})`, detail: lastErr });
+    return res.status(lastStatus).json({
+      error: `AI error (${lastStatus})`,
+      detail: groqErr ? `${groqErr} | Gemini: ${lastErr}` : lastErr,
+    });
   }
 
   return res.status(500).json({ error: 'No AI provider responded. Try adding GROQ_API_KEY (free & super fast) in Vercel.' });

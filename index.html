@@ -553,6 +553,18 @@
             <span>Spotify</span>
             <span class="meta" id="spotifyStatusMeta">Connect ›</span>
           </button>
+          <button class="acct-row" id="settingsGcalBtn" type="button">
+            <span>Google Calendar</span>
+            <span class="meta" id="settingsGcalMeta">Connect ›</span>
+          </button>
+          <button class="acct-row" id="settingsGcalSyncBtn" type="button" style="display:none">
+            <span>Sync all deadlines to Calendar</span>
+            <span class="meta">Run ›</span>
+          </button>
+          <button class="acct-row" id="settingsCamBtn" type="button">
+            <span>Camera</span>
+            <span class="meta" id="settingsCamMeta">Allow ›</span>
+          </button>
         </div>
 
         <div class="setting-row" style="padding:6px 0">
@@ -913,9 +925,40 @@
     <img id="photoZoomImg" alt="Full preview" />
   </div>
 
+  <!-- SHEET: INITIAL PERMISSIONS (CAMERA & GOOGLE CALENDAR) -->
+  <div class="overlay" id="permissionsSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 id="permSheetTitle">Quick setup</h3>
+        <button class="x-btn" data-close="permissionsSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <p class="meta" id="permSheetSub">Allow access now so check-ins and deadlines work automatically. You can always change these in Settings.</p>
+        <div class="account-list" style="margin-top:8px">
+          <button class="acct-row" id="permCamBtn" type="button">
+            <div>
+              <div style="font-weight:700">Camera</div>
+              <div class="meta">Dual Cam &amp; proof check-ins</div>
+            </div>
+            <span class="meta" id="permCamMeta">Allow ›</span>
+          </button>
+          <button class="acct-row" id="permGcalBtn" type="button">
+            <div>
+              <div style="font-weight:700">Google Calendar</div>
+              <div class="meta">Auto-sync project deadlines</div>
+            </div>
+            <span class="meta" id="permGcalMeta">Connect ›</span>
+          </button>
+        </div>
+        <button class="primary-full" id="permDoneBtn" type="button" style="margin-top:12px">Continue to pakt.</button>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=35"></script>
+  <script src="app.js?v=36"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

@@ -659,11 +659,27 @@ function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-function toast(msg) {
+function toast(msg, undoFn = null) {
   const el = document.getElementById('toast');
+  if (!el) return;
+  clearTimeout(toast._id);
+  if (typeof undoFn === 'function') {
+    el.classList.add('has-undo');
+    el.innerHTML = `<span>${esc(msg)}</span><button type="button" class="toast-undo-btn">${state.lang === 'id' ? 'Urungkan' : 'Undo'}</button>`;
+    const btn = el.querySelector('.toast-undo-btn');
+    if (btn) {
+      btn.addEventListener('click', () => {
+        undoFn();
+        el.classList.remove('show', 'has-undo');
+      }, { once: true });
+    }
+    el.classList.add('show');
+    toast._id = setTimeout(() => el.classList.remove('show', 'has-undo'), 5500);
+    return;
+  }
+  el.classList.remove('has-undo');
   el.textContent = msg;
   el.classList.add('show');
-  clearTimeout(toast._id);
   toast._id = setTimeout(() => el.classList.remove('show'), 2200);
 }
 
@@ -1458,9 +1474,31 @@ function renderTasks() {
             </div>
             <div class="t-right">
               <button class="st-pill ${ST_CLS[task.status]}" data-cycle-my-gtask="${group.id}::${task.id}" type="button">${t(ST_KEY[task.status])}</button>
+              <button class="mini-icon-del" data-del-my-gtask="${group.id}::${task.id}" type="button" aria-label="Delete task">×</button>
             </div>
           </div>`).join('')
       : `<p class="meta" style="padding:10px 0">${state.lang === 'id' ? 'Belum ada tugas grup yang kebagian ke kamu.' : 'No group tasks assigned to you yet.'}</p>`;
+  }
+
+  // Update Google Calendar auto-sync row
+  const gcalConnected = Boolean(window.paktFirebase?.getGcalToken?.());
+  const gcMeta = document.getElementById('gcalStatusMeta');
+  const gcBtn = document.getElementById('connectGcalBtn');
+  const gcSync = document.getElementById('gcalSyncAllBtn');
+  if (gcMeta) {
+    gcMeta.textContent = gcalConnected
+      ? (state.lang === 'id' ? 'Terhubung — deadline otomatis masuk' : 'Connected — deadlines auto-sync')
+      : (state.lang === 'id' ? 'Belum terhubung — sambungkan sekali aja' : 'Not connected — auto-add deadlines');
+  }
+  if (gcBtn) {
+    gcBtn.textContent = gcalConnected
+      ? (state.lang === 'id' ? 'Putus' : 'Disconnect')
+      : (state.lang === 'id' ? 'Sambungkan' : 'Connect');
+    gcBtn.className = gcalConnected ? 'ghost-btn' : 'solid-btn';
+  }
+  if (gcSync) {
+    gcSync.style.display = gcalConnected ? '' : 'none';
+    gcSync.textContent = state.lang === 'id' ? 'Sinkron semua' : 'Sync all';
   }
 
   const fBox = document.getElementById('focusSummaryBox');
@@ -2051,12 +2089,41 @@ document.addEventListener('click', (e) => {
   if (delG) {
     const g = getGroup();
     if (!g) return;
-    g.tasks = g.tasks.filter((x) => x.id !== delG.dataset.delGtask);
+    const removedIdx = g.tasks.findIndex((x) => x.id === delG.dataset.delGtask);
+    if (removedIdx < 0) return;
+    const [removed] = g.tasks.splice(removedIdx, 1);
     if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
     save();
     renderGroups();
     renderTasks();
-    return toast(t('taskRemoved'));
+    return toast(t('taskRemoved'), () => {
+      g.tasks.splice(removedIdx, 0, removed);
+      if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+      save();
+      renderGroups();
+      renderTasks();
+    });
+  }
+
+  const delMyG = e.target.closest('[data-del-my-gtask]');
+  if (delMyG) {
+    const [gid, tid] = delMyG.dataset.delMyGtask.split('::');
+    const g = state.groups.find((x) => x.id === gid);
+    if (!g) return;
+    const removedIdx = (g.tasks || []).findIndex((x) => x.id === tid);
+    if (removedIdx < 0) return;
+    const [removed] = g.tasks.splice(removedIdx, 1);
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+    save();
+    renderGroups();
+    renderTasks();
+    return toast(t('taskRemoved'), () => {
+      g.tasks.splice(removedIdx, 0, removed);
+      if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+      save();
+      renderGroups();
+      renderTasks();
+    });
   }
 
   const delSub = e.target.closest('[data-del-sub]');
@@ -2084,10 +2151,16 @@ document.addEventListener('click', (e) => {
 
   const delP = e.target.closest('[data-del-ptask]');
   if (delP) {
-    state.personalTasks = state.personalTasks.filter((x) => x.id !== delP.dataset.delPtask);
+    const removedIdx = state.personalTasks.findIndex((x) => x.id === delP.dataset.delPtask);
+    if (removedIdx < 0) return;
+    const [removed] = state.personalTasks.splice(removedIdx, 1);
     save();
     renderTasks();
-    return toast(t('taskRemoved'));
+    return toast(t('taskRemoved'), () => {
+      state.personalTasks.splice(removedIdx, 0, removed);
+      save();
+      renderTasks();
+    });
   }
 
   const ndg = e.target.closest('[data-nudge-gtask]');
@@ -3135,17 +3208,64 @@ document.getElementById('addGroupTaskForm').addEventListener('submit', (e) => {
   renderGroups();
 });
 
-document.getElementById('addPersonalTaskForm').addEventListener('submit', (e) => {
+document.getElementById('addPersonalTaskForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const inp = document.getElementById('newPersonalTaskInput');
   const dt = document.getElementById('newPersonalDueInput');
   const title = inp.value.trim();
+  const due = dt.value || '';
   if (!title) return;
-  state.personalTasks.unshift({ id: `pt_${Date.now()}`, title, done: false, due: dt.value || '' });
+  state.personalTasks.unshift({ id: `pt_${Date.now()}`, title, done: false, due });
   inp.value = '';
   dt.value = '';
   save();
   renderTasks();
+  if (due && window.paktFirebase?.getGcalToken?.()) {
+    const res = await window.paktFirebase.pushEventToGCal({ title, due, description: 'Personal task from pakt.' });
+    if (res?.ok) toast(state.lang === 'id' ? 'Masuk ke Google Calendar!' : 'Added to Google Calendar!');
+  }
+});
+
+document.getElementById('connectGcalBtn')?.addEventListener('click', async () => {
+  if (!window.paktFirebase) return;
+  if (window.paktFirebase.getGcalToken?.()) {
+    window.paktFirebase.disconnectGoogleCalendar();
+  } else {
+    await window.paktFirebase.connectGoogleCalendar();
+  }
+});
+
+document.getElementById('gcalSyncAllBtn')?.addEventListener('click', async () => {
+  if (!window.paktFirebase?.getGcalToken?.()) return;
+  const items = [];
+  activeGroupsList().forEach((g) => {
+    (g.tasks || []).forEach((tk) => {
+      if (isMyTaskOwner(tk.ownerId) && tk.status !== 'done' && tk.due) {
+        items.push({ title: `[${g.name}] ${tk.title}`, due: tk.due, description: tk.note || `Group ${g.course}` });
+      }
+    });
+  });
+  state.personalTasks.forEach((tk) => {
+    if (!tk.done && tk.due) items.push({ title: tk.title, due: tk.due, description: 'Personal task from pakt.' });
+  });
+  if (!items.length) {
+    return toast(state.lang === 'id' ? 'Belum ada tugas ber-deadline untuk disinkron' : 'No dated tasks to sync yet');
+  }
+  toast(state.lang === 'id' ? `Menyinkronkan ${items.length} deadline…` : `Syncing ${items.length} deadlines…`);
+  let okCount = 0;
+  let lastErr = '';
+  for (const it of items) {
+    const r = await window.paktFirebase.pushEventToGCal(it);
+    if (r?.ok) okCount++;
+    else lastErr = r?.reason || '';
+  }
+  if (okCount > 0) {
+    toast(state.lang === 'id' ? `${okCount} deadline masuk ke Google Calendar!` : `${okCount} deadlines synced to Google Calendar!`);
+  } else {
+    toast(state.lang === 'id'
+      ? `Aktifkan Google Calendar API di Google Cloud (${lastErr.slice(0, 60)})`
+      : `Enable Google Calendar API in Google Cloud (${lastErr.slice(0, 60)})`);
+  }
 });
 
 document.getElementById('charNameInput').addEventListener('input', (e) => {

@@ -3539,3 +3539,42 @@ button:active {
 .btn-danger-outline:hover {
   background: rgba(229, 77, 46, 0.16);
 }
+
+/* Direct Group Delete / Archive & Group-to-Tasks Sync */
+.group-del-chip {
+  color: #e54d2e !important;
+  border-color: rgba(229, 77, 46, 0.35) !important;
+}
+
+.group-del-chip:hover {
+  background: rgba(229, 77, 46, 0.12) !important;
+}
+
+.group-badge-pill {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--ink);
+  font-size: 0.7rem;
+  font-weight: 700;
+  border: 0;
+  cursor: pointer;
+}
+
+.archived-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--subtle);
+}
+
+.archived-row-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}

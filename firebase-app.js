@@ -35,38 +35,47 @@
     }
   }
 
-  function schedulePush() {
-    if (!db || !currentUid) return;
-    clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => {
-      try {
-        const clean = JSON.parse(JSON.stringify(window.state || {}));
-        const me = (clean.members || []).find((m) => m.id === clean.userId) || {};
-        db.collection('users').doc(currentUid).set(
-          {
-            displayName: me.name || '',
-            handle: me.handle || '',
-            avatar: me.avatar || null,
-            bio: clean.bio || '',
-            state: clean,
-            updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-          },
-          { merge: true }
-        ).catch(() => {});
-      } catch {
-        // Ignore oversized/serialization issues silently
+  function pushStateNow(st) {
+    if (!db || !currentUid || !st) return;
+    try {
+      const clean = JSON.parse(JSON.stringify(st));
+      // Keep Firestore document lean (skip giant inline base64 images if oversized)
+      if (Array.isArray(clean.posts)) {
+        clean.posts = clean.posts.map((p) =>
+          p.imageData && p.imageData.length > 180000 ? { ...p, imageData: null } : p
+        );
       }
-    }, 900);
+      const me = (clean.members || []).find((m) => m.id === clean.userId) || {};
+      if (me.avatar?.rawPhoto && me.avatar.rawPhoto.length > 120000) {
+        me.avatar = { ...me.avatar, rawPhoto: null };
+      }
+      db.collection('users').doc(currentUid).set(
+        {
+          displayName: me.name || auth.currentUser?.displayName || '',
+          handle: me.handle || '',
+          email: auth.currentUser?.email || clean.accountEmail || '',
+          avatar: me.avatar || null,
+          bio: clean.bio || '',
+          state: clean,
+          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      ).catch((err) => {
+        console.warn('Firestore sync error:', err?.code || err?.message);
+      });
+    } catch (err) {
+      console.warn('Firestore serialize error:', err);
+    }
   }
 
-  // Wrap save() safely so changes also mirror to Firestore when signed in
-  if (typeof window.save === 'function') {
-    const origSave = window.save;
-    window.save = function () {
-      origSave();
-      schedulePush();
-    };
+  function schedulePush(st) {
+    if (!db || !currentUid) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => pushStateNow(st), 700);
   }
+
+  // Direct hook called by app.js save()
+  window.__paktSync = schedulePush;
 
   async function applySignedInUser(user) {
     if (!user || typeof state === 'undefined') return;
@@ -75,7 +84,7 @@
     const remote = await pullUserDoc(user.uid);
     if (remote && remote.state && remote.state.onboarded) {
       state = { ...clone(DEFAULT_STATE), ...remote.state, signedIn: true, accountEmail: user.email || remote.state.accountEmail };
-      save();
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       renderAll();
       return;
     }
@@ -91,6 +100,9 @@
     if (user.photoURL && !me.avatar.rawPhoto) {
       me.avatar.rawPhoto = user.photoURL;
     }
+    // Write user doc immediately on login so they appear right away in Firestore & Search!
+    pushStateNow(state);
+
     if (typeof startOnboarding === 'function' && !state.onboarded) {
       startOnboarding();
     } else {
@@ -107,7 +119,7 @@
     }
   });
 
-  // Override Google Login button with real Firebase Google Sign-In
+  // Google Sign-In
   const gBtn = document.getElementById('loginGoogleBtn');
   if (gBtn) {
     const freshG = gBtn.cloneNode(true);
@@ -120,11 +132,7 @@
         await applySignedInUser(res.user);
       } catch (err) {
         if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
-          try {
-            await auth.signInWithRedirect(provider);
-          } catch (e2) {
-            toastSafe(e2.message || 'Google sign-in failed');
-          }
+          try { await auth.signInWithRedirect(provider); } catch (e2) { toastSafe(e2.message || 'Google sign-in failed'); }
         } else if (err && err.code === 'auth/unauthorized-domain') {
           toastSafe('Add this domain in Firebase → Auth → Authorized domains');
         } else {
@@ -134,7 +142,7 @@
     });
   }
 
-  // Override Email Form with real Firebase Email/Password sign-in (auto-creates account if new)
+  // Email/Password Sign-In (auto-creates account if new)
   const emailForm = document.getElementById('authEmailForm');
   if (emailForm) {
     const freshForm = emailForm.cloneNode(true);
@@ -162,20 +170,16 @@
           }
         }
       } else {
-        // Quick local fallback if phone/no password
         state.accountEmail = email;
         if (typeof startOnboarding === 'function') startOnboarding();
       }
     });
   }
 
-  // Sign out cleanly from Firebase too
-  const signOutBtn = document.getElementById('signOutBtn');
-  if (signOutBtn) {
-    signOutBtn.addEventListener('click', () => {
-      auth.signOut().catch(() => {});
-    });
-  }
+  // Sign out cleanly
+  document.getElementById('signOutBtn')?.addEventListener('click', () => {
+    auth.signOut().catch(() => {});
+  });
 
-  window.paktFirebase = { auth, db };
+  window.paktFirebase = { auth, db, pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null) };
 })();

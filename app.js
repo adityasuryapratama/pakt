@@ -1111,7 +1111,7 @@ function renderFeed() {
             ? `<div class="entry-tags">${p.taggedIds.map((tid) => `<span class="tag-pill">@${esc(getMember(tid).name.toLowerCase())}</span>`).join('')}</div>`
             : '';
           const songHtml = p.song
-            ? `<a class="song-inline" href="${esc(p.song.url)}" target="_blank" rel="noopener noreferrer"><span class="note-dot">♪</span>${esc(p.song.title)} · ${esc(p.song.artist)}</a>`
+            ? `<a class="song-inline" href="${esc(p.song.url)}" target="_blank" rel="noopener noreferrer"><svg class="sp-logo-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M17.2 10.6c-3-1.8-8-1.9-10.9-1.1-.5.1-.9-.1-1-.6-.1-.5.1-.9.6-1 3.3-1 8.8-.8 12.2 1.2.4.3.6.8.3 1.2-.2.4-.8.5-1.2.3zm-.2 2.7c-.2.4-.7.5-1 .2-2.5-1.5-6.3-2-9.2-1.1-.4.1-.9-.1-1-.5s.1-.9.5-1c3.4-1 7.6-.5 10.4 1.3.4.2.5.7.3 1.1zm-1.1 2.6c-.2.3-.6.4-.9.2-2.2-1.3-4.9-1.6-8.1-.9-.3.1-.7-.1-.8-.4-.1-.3.1-.7.4-.8 3.5-.8 6.5-.5 8.9 1 .3.2.4.6.2.9z" fill="#fff"/></svg>${esc(p.song.title)} · ${esc(p.song.artist)}</a>`
             : '';
           const visMap = { public: t('visPublic'), followers: t('visFollowers'), private: t('visPrivate') };
           const visBadge = p.visibility && p.visibility !== 'public'
@@ -2185,6 +2185,15 @@ document.getElementById('fileInput').addEventListener('change', (e) => {
     document.getElementById('retakeBtn').hidden = false;
   };
   reader.readAsDataURL(file);
+});
+
+document.getElementById('camPreview')?.addEventListener('click', (e) => {
+  if (!e.currentTarget.src) return;
+  document.getElementById('photoZoomImg').src = e.currentTarget.src;
+  document.getElementById('photoZoomOverlay').classList.add('open');
+});
+document.getElementById('photoZoomOverlay')?.addEventListener('click', () => {
+  document.getElementById('photoZoomOverlay').classList.remove('open');
 });
 
 document.getElementById('retakeBtn').addEventListener('click', resetCam);

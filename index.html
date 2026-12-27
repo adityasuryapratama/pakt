@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=12" />
+  <link rel="stylesheet" href="styles.css?v=13" />
 </head>
 <body>
   <div class="app">
@@ -135,6 +135,9 @@
       <button class="wordmark" id="brandBtn" type="button">pakt<span class="brand-dot">.</span></button>
 
       <div class="header-actions">
+        <button class="icon-trigger" id="openSearchUsersBtn" type="button" aria-label="Search people">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+        </button>
         <button class="lang-switch" id="quickLangBtn" type="button" aria-label="Switch language">EN</button>
         <button class="icon-trigger" id="notifBtn" type="button" aria-label="Notifications">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
@@ -630,6 +633,50 @@
     </div>
   </div>
 
+  <!-- SHEET: SEARCH USERS & CONNECT -->
+  <div class="overlay" id="searchUsersSheet" aria-hidden="true">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-content">
+        <div class="music-search-bar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          <input id="userSearchInput" type="text" data-i18n-placeholder="searchUsersPh" placeholder="Search name or @handle..." autocomplete="off" />
+          <button class="x-btn" data-close="searchUsersSheet" type="button" aria-label="Close">✕</button>
+        </div>
+        <div id="userSearchStatus" class="meta" style="display:none;padding:2px 4px"></div>
+        <div id="userSearchResults"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: EDIT POST -->
+  <div class="overlay" id="editPostSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="editPostTitle">Edit post</h3>
+        <button class="x-btn" data-close="editPostSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <form class="sheet-content" id="editPostForm">
+        <label class="field-lbl" for="editPostCaption" data-i18n="noteLabel">Caption</label>
+        <textarea class="input-box" id="editPostCaption" rows="3" required></textarea>
+
+        <span class="field-lbl" data-i18n="privacyLabel">Visibility</span>
+        <div class="seg seg-3" id="editPostPrivacySeg">
+          <button class="seg-item" data-edit-privacy="public" type="button" data-i18n="visPublic">Public</button>
+          <button class="seg-item" data-edit-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
+          <button class="seg-item" data-edit-privacy="private" type="button" data-i18n="visPrivate">Private</button>
+        </div>
+
+        <label class="field-lbl" for="editPostLink" data-i18n="linkLabel">Link (optional)</label>
+        <input class="input-box" id="editPostLink" type="url" placeholder="https://..." />
+
+        <button class="primary-full" type="submit" data-i18n="saveChangesBtn">Save changes</button>
+        <button class="danger-link" id="deletePostBtn" type="button" style="width:100%;text-align:center;margin-top:6px" data-i18n="deletePostBtn">Delete post</button>
+      </form>
+    </div>
+  </div>
+
   <!-- SHEET: INSTAGRAM-STYLE SPOTIFY MUSIC PICKER -->
   <div class="overlay" id="musicSheet" aria-hidden="true">
     <div class="sheet sheet-tall" role="dialog" aria-modal="true">
@@ -772,11 +819,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=12"></script>
+  <script src="app.js?v=13"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=9"></script>
+  <script src="firebase-app.js?v=10"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

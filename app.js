@@ -1657,8 +1657,8 @@ function renderYou() {
   grid.innerHTML = items.length
     ? items
         .map((p) => p.imageData
-          ? `<div class="pgrid-card" data-edit-post="${p.id}"><img src="${p.imageData}" alt="" /></div>`
-          : `<div class="pgrid-card" data-edit-post="${p.id}"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
+          ? `<div class="pgrid-card" data-open-post-detail="${p.id}"><img src="${p.imageData}" alt="" /></div>`
+          : `<div class="pgrid-card" data-open-post-detail="${p.id}"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
         .join('')
     : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${emptyText}</p>`;
 
@@ -1682,6 +1682,168 @@ function renderYou() {
     .map((c) => `<button class="sw ${me.avatar.bg === c ? 'active' : ''}" style="background:${c}" data-av="bg" data-val="${c}" type="button"></button>`)
     .join('');
 }
+
+let activeDetailPostId = null;
+
+function openPostDetail(postId) {
+  const post = state.posts.find((p) => p.id === postId);
+  if (!post) return;
+  activeDetailPostId = postId;
+  const myUid = window.paktFirebase?.auth?.currentUser?.uid;
+  const isMine = post.authorId === state.userId || (myUid && post.authorId === myUid);
+
+  if (!isMine && window.paktFirebase?.markPostViewed) {
+    window.paktFirebase.markPostViewed(post.id);
+    if (!Array.isArray(post.viewedBy)) post.viewedBy = [];
+    if (myUid && !post.viewedBy.includes(myUid)) post.viewedBy.push(myUid);
+  }
+
+  const titleEl = document.getElementById('pdSheetTitle');
+  if (titleEl) titleEl.textContent = state.lang === 'id' ? 'Preview & Analitik' : 'Post insights';
+
+  const mediaWrap = document.getElementById('pdMediaWrap');
+  if (mediaWrap) {
+    mediaWrap.innerHTML = post.imageData
+      ? `<img class="pd-preview-img" src="${post.imageData}" alt="" />`
+      : `<div class="pd-quote-card">${esc(post.caption || post.taskTitle || '')}</div>`;
+  }
+  const capEl = document.getElementById('pdCaption');
+  if (capEl) capEl.textContent = post.imageData ? (post.caption || '') : '';
+  const metaEl = document.getElementById('pdSubMeta');
+  if (metaEl) {
+    const bits = [post.taskTitle, post.song ? `♪ ${post.song.title}` : '', post.timeLabel || post.month].filter(Boolean);
+    metaEl.textContent = bits.join(' · ');
+  }
+
+  const viewers = Array.isArray(post.viewedBy) ? Array.from(new Set(post.viewedBy)) : [];
+  const comments = Array.isArray(post.comments) ? post.comments : [];
+  const viewsEl = document.getElementById('pdViewsNum');
+  const likesEl = document.getElementById('pdLikesNum');
+  const commsEl = document.getElementById('pdCommentsNum');
+  const repsEl = document.getElementById('pdRepostsNum');
+  if (viewsEl) viewsEl.textContent = String(viewers.length);
+  if (likesEl) likesEl.textContent = String(post.likes || 0);
+  if (commsEl) commsEl.textContent = String(comments.length);
+  if (repsEl) repsEl.textContent = String(post.reposts || 0);
+
+  const lViews = document.getElementById('pdViewsLbl');
+  const lLikes = document.getElementById('pdLikesLbl');
+  const lComms = document.getElementById('pdCommentsLbl');
+  const lReps = document.getElementById('pdRepostsLbl');
+  if (lViews) lViews.textContent = state.lang === 'id' ? 'Dilihat' : 'Views';
+  if (lLikes) lLikes.textContent = state.lang === 'id' ? 'Suka' : 'Likes';
+  if (lComms) lComms.textContent = state.lang === 'id' ? 'Komen' : 'Comments';
+  if (lReps) lReps.textContent = state.lang === 'id' ? 'Repost' : 'Reposts';
+
+  const ownerAct = document.getElementById('pdOwnerActions');
+  if (ownerAct) ownerAct.style.display = isMine ? 'grid' : 'none';
+
+  const vLbl = document.getElementById('pdViewersLabel');
+  const vCnt = document.getElementById('pdViewersCount');
+  const vList = document.getElementById('pdViewersList');
+  if (vLbl) vLbl.textContent = state.lang === 'id' ? 'Dilihat oleh' : 'Viewed by';
+  if (vCnt) vCnt.textContent = String(viewers.length);
+  if (vList) {
+    vList.innerHTML = viewers.length
+      ? viewers.map((vid) => {
+          const vm = getMember(vid);
+          return `<div class="pd-viewer-row" data-open-profile="${esc(vid)}">
+            <div class="av-sm">${avatarWithWorkload(vm)}</div>
+            <div style="min-width:0;flex:1">
+              <div class="entry-name">${esc(vm.name)}</div>
+              <div class="meta">${esc(vm.handle || '')}</div>
+            </div>
+            <span class="meta">›</span>
+          </div>`;
+        }).join('')
+      : `<p class="meta" style="padding:6px 0">${state.lang === 'id' ? 'Belum ada yang membuka story/postingan ini.' : 'No views yet.'}</p>`;
+  }
+
+  const cLbl = document.getElementById('pdCommentsLabel');
+  if (cLbl) cLbl.textContent = state.lang === 'id' ? 'Komentar & Balasan' : 'Comments & replies';
+  const cList = document.getElementById('pdCommentsList');
+  if (cList) {
+    cList.innerHTML = comments.length
+      ? comments.map((c) => {
+          const isMyC = c.authorUid && myUid ? c.authorUid === myUid : c.authorId === state.userId;
+          const author = isMyC
+            ? getMe()
+            : (state.members.find((m) => m.id === c.authorUid) || { name: c.authorName || 'Friend', handle: c.authorName ? `@${String(c.authorName).toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@friend', avatar: { style: 'adventurer', seed: c.authorName || 'pakt', bg: '#EFECE4' } });
+          const replyHandle = author.handle || `@${String(author.name || 'friend').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+          return `<div class="comment-row">
+            <div class="av-sm">${avatarWithWorkload(author)}</div>
+            <div style="flex:1;min-width:0">
+              <div class="entry-name">${esc(author.name)} <span class="entry-meta">· ${esc(c.time)}</span></div>
+              <div class="comment-text">${esc(c.text)}</div>
+              <button class="comment-reply-btn" data-reply-handle="${esc(replyHandle)}" type="button">${state.lang === 'id' ? 'Balas' : 'Reply'}</button>
+            </div>
+          </div>`;
+        }).join('')
+      : `<p class="meta" style="padding:6px 0">${t('noComments')}</p>`;
+  }
+
+  const cIn = document.getElementById('pdCommentInput');
+  if (cIn) cIn.placeholder = state.lang === 'id' ? 'Tulis komentar atau balasan...' : 'Write a comment or reply...';
+
+  document.getElementById('postDetailSheet')?.classList.add('open');
+}
+
+document.getElementById('pdEditPostBtn')?.addEventListener('click', () => {
+  if (!activeDetailPostId) return;
+  const post = state.posts.find((x) => x.id === activeDetailPostId);
+  if (!post) return;
+  closeSheet('postDetailSheet');
+  editingPostId = post.id;
+  editingPostPrivacy = post.visibility || 'public';
+  document.getElementById('editCaptionInput').value = post.caption || '';
+  document.getElementById('editTaskInput').value = post.taskTitle || '';
+  document.querySelectorAll('[data-edit-privacy]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.editPrivacy === editingPostPrivacy);
+  });
+  document.getElementById('editPostSheet')?.classList.add('open');
+});
+
+document.getElementById('pdDeletePostBtn')?.addEventListener('click', () => {
+  if (!activeDetailPostId) return;
+  const post = state.posts.find((p) => p.id === activeDetailPostId);
+  if (!post) return;
+  const msg = state.lang === 'id' ? 'Hapus postingan ini?' : 'Delete this post?';
+  if (!window.confirm(msg)) return;
+  state.posts = state.posts.filter((p) => p.id !== activeDetailPostId);
+  if (window.paktFirebase?.deleteSharedPost) window.paktFirebase.deleteSharedPost(activeDetailPostId);
+  closeSheet('postDetailSheet');
+  save();
+  renderFeed();
+  renderYou();
+  toast(state.lang === 'id' ? 'Postingan dihapus' : 'Post deleted');
+});
+
+document.getElementById('pdCommentForm')?.addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!activeDetailPostId) return;
+  const inp = document.getElementById('pdCommentInput');
+  const text = inp.value.trim();
+  if (!text) return;
+  const post = state.posts.find((p) => p.id === activeDetailPostId);
+  if (!post) return;
+  const me = getMe();
+  const cObj = {
+    authorId: state.userId,
+    authorUid: window.paktFirebase?.auth?.currentUser?.uid || state.userId,
+    authorName: me.name || 'Friend',
+    text,
+    time: state.lang === 'id' ? 'Baru' : 'Now',
+  };
+  if (!Array.isArray(post.comments)) post.comments = [];
+  post.comments.push(cObj);
+  if (window.paktFirebase?.addSharedComment) {
+    window.paktFirebase.addSharedComment(post.id, cObj, post.authorId);
+  }
+  inp.value = '';
+  save();
+  openPostDetail(post.id);
+  renderFeed();
+});
 
 function renderCommentsSheet(postId) {
   activeCommentPostId = postId;
@@ -1970,6 +2132,20 @@ document.addEventListener('click', (e) => {
 
   const prOpen = e.target.closest('[data-open-profile]');
   if (prOpen) return openUserProfile(prOpen.dataset.openProfile);
+
+  const pdOpen = e.target.closest('[data-open-post-detail]');
+  if (pdOpen) return openPostDetail(pdOpen.dataset.openPostDetail);
+
+  const repBtn = e.target.closest('[data-reply-handle]');
+  if (repBtn) {
+    const h = repBtn.dataset.replyHandle || '';
+    const inp = document.getElementById('pdCommentInput');
+    if (inp) {
+      inp.value = `${h} `;
+      inp.focus();
+    }
+    return;
+  }
 
   const fol = e.target.closest('[data-follow]');
   if (fol) {
@@ -2778,6 +2954,22 @@ function renderStoryFrame() {
   }
   if (viewingStoryIdx >= stories.length) { closeStoryViewer(); return; }
   const s = stories[viewingStoryIdx];
+  const myUid = window.paktFirebase?.auth?.currentUser?.uid;
+  const isMyStory = viewingStoryUserId === state.userId || (myUid && viewingStoryUserId === myUid);
+
+  // Record view in Firestore when someone else watches your story!
+  if (!isMyStory && window.paktFirebase?.markPostViewed && s.id) {
+    window.paktFirebase.markPostViewed(s.id);
+  }
+
+  const svViewers = document.getElementById('svViewersBtn');
+  if (svViewers) {
+    const vCount = Array.isArray(s.viewedBy) ? new Set(s.viewedBy).size : 0;
+    svViewers.style.display = isMyStory ? '' : 'none';
+    svViewers.textContent = state.lang === 'id' ? `👁 ${vCount} dilihat` : `👁 ${vCount} views`;
+    svViewers.dataset.storyPostId = s.id;
+  }
+
   document.getElementById('svProgressBar').innerHTML = stories.map((_, i) =>
     `<span class="sv-seg ${i < viewingStoryIdx ? 'done' : i === viewingStoryIdx ? 'active' : ''}"><span class="sv-seg-fill"></span></span>`
   ).join('');
@@ -2806,6 +2998,12 @@ function openStoryViewer(memberId) {
   renderStoryFrame();
 }
 
+document.getElementById('svViewersBtn')?.addEventListener('click', (e) => {
+  const pid = e.currentTarget.dataset.storyPostId;
+  clearTimeout(viewingStoryTimer);
+  closeStoryViewer();
+  if (pid) openPostDetail(pid);
+});
 document.getElementById('svCloseBtn')?.addEventListener('click', closeStoryViewer);
 document.getElementById('svBody')?.addEventListener('click', () => { viewingStoryIdx += 1; renderStoryFrame(); });
 document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });

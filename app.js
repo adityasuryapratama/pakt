@@ -1292,6 +1292,40 @@ function renderFeed() {
 const ST_CLS = { todo: 'st-todo', doing: 'st-doing', stuck: 'st-stuck', done: 'st-done' };
 const ST_KEY = { todo: 'stTodo', doing: 'stDoing', stuck: 'stStuck', done: 'stDone' };
 
+function paceGroupTasks(g, force = false) {
+  if (!g || !Array.isArray(g.tasks) || g.tasks.length < 2) return false;
+  const gDueDay = String(g.due || '').slice(0, 10);
+  if (!force) {
+    // Only auto-pace when ALL tasks are stacked on the exact same final deadline day
+    const dueDays = g.tasks.map((tk) => String(tk.due || '').slice(0, 10));
+    const uniqueDays = new Set(dueDays.filter(Boolean));
+    if (uniqueDays.size !== 1 || !gDueDay || !uniqueDays.has(gDueDay)) return false;
+  }
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const startMs = new Date(`${todayIso}T12:00:00`).getTime();
+  const rawEndMs = gDueDay ? new Date(`${gDueDay}T12:00:00`).getTime() : startMs + 7 * 86400000;
+  if (!force && rawEndMs - startMs < 2 * 86400000) return false;
+  const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
+  const spread = (idx, count, fromMs, toMs) => {
+    if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
+    return new Date(fromMs + Math.round(((toMs - fromMs) * idx) / (count - 1))).toISOString().slice(0, 10);
+  };
+  const total = g.tasks.length;
+  g.tasks.forEach((tk, i) => {
+    const tDue = spread(i, total, startMs, endMs);
+    const prevMs = i === 0 ? startMs : new Date(`${spread(i - 1, total, startMs, endMs)}T12:00:00`).getTime();
+    const curMs = new Date(`${tDue}T12:00:00`).getTime();
+    tk.due = `${tDue}T18:00`;
+    if (Array.isArray(tk.subtasks) && tk.subtasks.length) {
+      tk.subtasks.forEach((s, si) => {
+        s.due = spread(si, tk.subtasks.length, Math.min(prevMs, curMs), curMs);
+      });
+    }
+  });
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  return true;
+}
+
 function renderGroups() {
   const activeList = activeGroupsList();
   const archivedList = state.groups.filter((g) => g.archived);
@@ -1345,8 +1379,9 @@ function renderGroups() {
     document.getElementById('pikoStripMsg').textContent = state.lang === 'id' ? 'Buat grup pertamamu, lalu bagikan tugas bareng!' : 'Start a group and split your first project fairly.';
     return;
   }
-  // Keep roster deduplicated in place
+  // Keep roster deduplicated in place & auto-spread stacked final-day deadlines
   g.memberIds = dedupeMemberIds(g.memberIds || []);
+  paceGroupTasks(g, false);
   document.getElementById('groupChips').innerHTML = activeList
     .map((x) => `<button class="g-chip ${x.id === g.id ? 'active' : ''}" data-select-group="${x.id}" type="button">${esc(x.name)}</button>`)
     .join('');
@@ -1457,6 +1492,7 @@ function renderTasks() {
 
   const myGroupTasks = [];
   activeGroupsList().forEach((grp) => {
+    paceGroupTasks(grp, false);
     (grp.tasks || []).forEach((tk) => {
       if (isMyTaskOwner(tk.ownerId)) myGroupTasks.push({ group: grp, task: tk });
     });
@@ -2684,31 +2720,11 @@ document.getElementById('deleteGroupBtn')?.addEventListener('click', () => delet
 document.getElementById('autoPaceGroupBtn')?.addEventListener('click', () => {
   const g = getGroup();
   if (!g || !(g.tasks || []).length) return;
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const startMs = new Date(`${todayIso}T12:00:00`).getTime();
-  const rawEndMs = g.due ? new Date(`${g.due}T12:00:00`).getTime() : startMs + 7 * 86400000;
-  const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
-  const spread = (idx, count, fromMs, toMs) => {
-    if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
-    return new Date(fromMs + Math.round(((toMs - fromMs) * idx) / (count - 1))).toISOString().slice(0, 10);
-  };
-  const total = g.tasks.length;
-  g.tasks.forEach((tk, i) => {
-    const tDue = spread(i, total, startMs, endMs);
-    const prevMs = i === 0 ? startMs : new Date(`${spread(i - 1, total, startMs, endMs)}T12:00:00`).getTime();
-    const curMs = new Date(`${tDue}T12:00:00`).getTime();
-    tk.due = `${tDue}T18:00`;
-    if (Array.isArray(tk.subtasks) && tk.subtasks.length) {
-      tk.subtasks.forEach((s, si) => {
-        s.due = spread(si, tk.subtasks.length, Math.min(prevMs, curMs), curMs);
-      });
-    }
-  });
-  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  paceGroupTasks(g, true);
   save();
   renderGroups();
   renderTasks();
-  toast(state.lang === 'id' ? `Jadwal ${total} tugas & sub-bab otomatis dibagi!` : `Paced ${total} tasks & steps before deadline!`);
+  toast(state.lang === 'id' ? `Jadwal ${g.tasks.length} tugas & sub-bab otomatis dibagi!` : `Paced ${g.tasks.length} tasks & steps before deadline!`);
 });
 document.getElementById('deleteGroupDirectBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
 document.getElementById('archiveGroupDirectBtn')?.addEventListener('click', () => {

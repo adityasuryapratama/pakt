@@ -2153,7 +2153,7 @@ document.getElementById('svBody')?.addEventListener('click', () => { viewingStor
 document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 document.getElementById('svViewProfileBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
 
-/* Modern Cinematic Blurred-Photo Polaroid Share Card (IG Frames style × pakt.) */
+/* Ultra-Minimal Editorial Share Card (Kinfolk / VSCO / Linear aesthetic — zero tilt, zero emojis) */
 async function sharePostAsBeRealCard(post) {
   if (!post) return;
   const author = getMember(post.authorId);
@@ -2164,7 +2164,28 @@ async function sharePostAsBeRealCard(post) {
   c.height = H;
   const ctx = c.getContext('2d');
 
-  // Preload photo once so we can use it for BOTH the blurred moody background AND crisp Polaroid!
+  // Pure matte off-black canvas (timeless, calm, never loud)
+  ctx.fillStyle = '#0F0F0E';
+  ctx.fillRect(0, 0, W, H);
+
+  const margin = 84;
+  const innerW = W - margin * 2;
+
+  // Quiet top header row
+  const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#F5F4F0';
+  ctx.font = '700 30px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillText('pakt.', margin, 210);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#85837E';
+  ctx.font = '500 21px Inter, sans-serif';
+  ctx.fillText(dateStr, W - margin, 210);
+
+  // Straight, uncropped photo frame (clean subtle radius)
+  const py = 256;
+  let ph = 1080;
   let loadedImg = null;
   if (post.imageData) {
     loadedImg = await new Promise((resolve) => {
@@ -2175,145 +2196,97 @@ async function sharePostAsBeRealCard(post) {
     });
   }
 
-  // 1. Cinematic Blurred Full-Bleed Photo Background (or moody charcoal gradient if text-only)
   if (loadedImg) {
-    const scale = Math.max(W / loadedImg.width, H / loadedImg.height);
-    const dw = loadedImg.width * scale;
-    const dh = loadedImg.height * scale;
+    const ratio = loadedImg.height / loadedImg.width;
+    ph = Math.min(1140, Math.max(620, Math.round(innerW * ratio)));
     ctx.save();
-    ctx.filter = 'blur(30px) saturate(1.15) brightness(0.62)';
-    ctx.drawImage(loadedImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
-    ctx.restore();
-  } else {
-    const g = ctx.createLinearGradient(0, 0, W, H);
-    g.addColorStop(0, '#2B211E');
-    g.addColorStop(1, '#121110');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-  }
-
-  // Soft dark vignette for crisp foreground contrast
-  const vig = ctx.createRadialGradient(W / 2, H / 2, 220, W / 2, H / 2, 1180);
-  vig.addColorStop(0, 'rgba(0,0,0,0.08)');
-  vig.addColorStop(1, 'rgba(0,0,0,0.62)');
-  ctx.fillStyle = vig;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle top handle bar on the story backdrop
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  ctx.font = '700 30px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText('pakt.', W / 2, 170);
-  ctx.fillStyle = 'rgba(255,255,255,0.68)';
-  ctx.font = '500 22px Inter, sans-serif';
-  ctx.fillText(`${author.handle || '@pakt'}  ·  ${post.taskTitle || 'Daily check-in'}`, W / 2, 208);
-
-  // 2. Crisp Slightly-Tilted White Polaroid Frame (IG Frames aesthetic!)
-  ctx.save();
-  ctx.translate(W / 2, H / 2 - 10);
-  ctx.rotate(0.032);
-
-  const cw = 840;
-  const ch = 1120;
-  const cx0 = -cw / 2;
-  const cy0 = -ch / 2;
-
-  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
-  ctx.shadowBlur = 72;
-  ctx.shadowOffsetY = 34;
-  ctx.fillStyle = '#FCFCFA';
-  ctx.beginPath();
-  ctx.roundRect(cx0, cy0, cw, ch, 18);
-  ctx.fill();
-  ctx.shadowColor = 'transparent';
-
-  // Inner sharp photo window
-  const pad = 34;
-  const px = cx0 + pad;
-  const py = cy0 + pad;
-  const pw = cw - pad * 2;
-  const ph = 820;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(px, py, pw, ph);
-  ctx.clip();
-  ctx.fillStyle = '#141413';
-  ctx.fillRect(px, py, pw, ph);
-
-  if (loadedImg) {
-    const scale = Math.min(pw / loadedImg.width, ph / loadedImg.height);
+    ctx.beginPath();
+    ctx.roundRect(margin, py, innerW, ph, 14);
+    ctx.clip();
+    const scale = Math.max(innerW / loadedImg.width, ph / loadedImg.height);
     const dw = loadedImg.width * scale;
     const dh = loadedImg.height * scale;
-    ctx.drawImage(loadedImg, px + (pw - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    // Keep full image without clipping if aspect differs significantly
+    const useContain = Math.abs(ratio - ph / innerW) > 0.08;
+    if (useContain) {
+      ctx.fillStyle = '#181816';
+      ctx.fillRect(margin, py, innerW, ph);
+      const s2 = Math.min(innerW / loadedImg.width, ph / loadedImg.height);
+      ctx.drawImage(loadedImg, margin + (innerW - loadedImg.width * s2) / 2, py + (ph - loadedImg.height * s2) / 2, loadedImg.width * s2, loadedImg.height * s2);
+    } else {
+      ctx.drawImage(loadedImg, margin + (innerW - dw) / 2, py + (ph - dh) / 2, dw, dh);
+    }
+    ctx.restore();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(margin, py, innerW, ph, 14);
+    ctx.stroke();
   } else {
-    ctx.fillStyle = '#F2EFEA';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.fillStyle = '#171717';
-    ctx.font = '700 46px "Plus Jakarta Sans", Inter, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText((post.caption || '').slice(0, 32), 0, py + ph / 2);
+    ph = 860;
+    ctx.fillStyle = '#181816';
+    ctx.beginPath();
+    ctx.roundRect(margin, py, innerW, ph, 14);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F5F4F0';
+    ctx.font = '600 44px "Plus Jakarta Sans", Inter, sans-serif';
+    ctx.fillText((post.caption || '').slice(0, 34), margin + 56, py + ph / 2);
   }
-  ctx.restore();
 
-  // Thin analog photo hairline border
-  ctx.strokeStyle = 'rgba(0,0,0,0.08)';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(px, py, pw, ph);
-
-  // Polaroid bottom chin: Clean caption + timestamp + streak/song
+  // Clean bottom editorial block
+  let ty = py + ph + 78;
   ctx.textAlign = 'left';
-  ctx.fillStyle = '#171717';
-  ctx.font = '700 44px "Plus Jakarta Sans", Inter, sans-serif';
+  ctx.fillStyle = '#F5F4F0';
+  ctx.font = '600 42px "Plus Jakarta Sans", Inter, sans-serif';
   const words = (post.caption || '').split(' ');
   let line = '';
-  let ty = py + ph + 78;
-  let linesDrawn = 0;
+  let drawn = 0;
   for (const w of words) {
     const test = line ? `${line} ${w}` : w;
-    if (ctx.measureText(test).width > pw - 8 && line) {
-      ctx.fillText(line, px + 4, ty);
+    if (ctx.measureText(test).width > innerW && line) {
+      ctx.fillText(line, margin, ty);
       line = w;
       ty += 52;
-      linesDrawn += 1;
-      if (linesDrawn >= 2) break;
+      drawn += 1;
+      if (drawn >= 2) break;
     } else {
       line = test;
     }
   }
-  if (line && linesDrawn < 2) ctx.fillText(line, px + 4, ty);
-
-  const nowStr = new Date().toLocaleString('en-US', { month: 'short', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' });
-  ctx.fillStyle = '#85837D';
-  ctx.font = '500 24px Inter, sans-serif';
-  ctx.fillText(nowStr, px + 4, cy0 + ch - 78);
-
-  if (post.song?.title) {
-    ctx.fillStyle = '#1DB954';
-    ctx.font = '600 23px Inter, sans-serif';
-    ctx.fillText(`♪ ${post.song.title} · ${post.song.artist || ''}`, px + 4, cy0 + ch - 40);
+  if (line && drawn < 2) {
+    ctx.fillText(line, margin, ty);
+    ty += 52;
   }
 
-  // Right-aligned ember streak dot inside Polaroid chin
+  // Subtle hairline divider
+  const divY = ty + 18;
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(margin, divY);
+  ctx.lineTo(W - margin, divY);
+  ctx.stroke();
+
+  // Bottom metadata row (quiet, balanced, no emojis)
+  ctx.fillStyle = '#A19F99';
+  ctx.font = '500 24px Inter, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.fillText(author.handle || '@pakt', margin, divY + 46);
+
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#E54D2E';
-  ctx.font = '700 23px Inter, sans-serif';
-  ctx.fillText(`🔥 ${state.streak || 0}`, px + pw - 4, cy0 + ch - 42);
-
-  ctx.restore();
-
-  // Subtle bottom URL stamp
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,255,255,0.62)';
-  ctx.font = '500 22px Inter, sans-serif';
-  ctx.fillText('pakt-weld.vercel.app', W / 2, H - 150);
+  const rightMeta = post.song?.title ? `${post.song.title} — ${post.song.artist || ''}` : (post.taskTitle || '');
+  ctx.fillText(rightMeta.slice(0, 38), W - margin, divY + 46);
 
   c.toBlob(async (blob) => {
     if (!blob) return;
     const file = new File([blob], `pakt-${Date.now()}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'pakt.', text: post.caption || '' });
+        await navigator.share({ files: [file], title: 'pakt.' });
         return;
       } catch {}
     }

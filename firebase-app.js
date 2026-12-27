@@ -264,6 +264,25 @@
           }, () => {})
       );
     } catch {}
+
+    // 6. Real-time Shared Groups listener (auto-receives invites from friends!)
+    try {
+      unsubs.push(
+        db.collection('groups').where('memberIds', 'array-contains', uid)
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            snap.forEach((doc) => {
+              const g = { ...doc.data(), id: doc.id };
+              const idx = state.groups.findIndex((x) => x.id === doc.id);
+              if (idx >= 0) state.groups[idx] = g;
+              else state.groups.push(g);
+            });
+            if (!state.activeGroupId && state.groups.length) state.activeGroupId = state.groups[0].id;
+            if (typeof renderGroups === 'function') renderGroups();
+          }, () => {})
+      );
+      tryJoinFromUrl();
+    } catch {}
   }
   function sendNotif(targetUid, payload) {
     if (!db || !targetUid || targetUid === 'u_me') return;
@@ -502,6 +521,40 @@
     auth.signOut().catch(() => {});
   });
 
+  function syncGroup(group) {
+    if (!db || !currentUid || !group?.id) return;
+    const memberIds = Array.from(new Set([...(group.memberIds || []), currentUid]));
+    db.collection('groups').doc(group.id).set({
+      ...JSON.parse(JSON.stringify(group)),
+      memberIds,
+      ownerUid: currentUid,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }, { merge: true }).catch(() => {});
+  }
+
+  async function tryJoinFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const joinId = params.get('join');
+    if (!joinId || !db || !currentUid) return;
+    try {
+      const snap = await db.collection('groups').doc(joinId).get();
+      if (!snap.exists) return;
+      const g = snap.data();
+      await db.collection('groups').doc(joinId).set({
+        memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
+      }, { merge: true });
+      if (typeof state !== 'undefined' && !state.groups.some((x) => x.id === joinId)) {
+        state.groups.push({ ...g, id: joinId });
+        state.activeGroupId = joinId;
+        state.activeTab = 'groups';
+        save();
+        renderAll();
+      }
+      toastSafe(`Joined "${g.name}"!`);
+      window.history.replaceState({}, document.title, window.location.pathname);
+    } catch {}
+  }
+
   window.paktFirebase = {
     auth,
     db,
@@ -516,6 +569,8 @@
     toggleSharedRepost,
     updateSharedPost,
     deleteSharedPost,
+    syncGroup,
+    tryJoinFromUrl,
     pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null),
   };
 })();

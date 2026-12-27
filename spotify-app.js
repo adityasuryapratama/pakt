@@ -1,37 +1,16 @@
-/* Real Spotify Web API (OAuth 2.0 PKCE) — Instagram-style music picker sheet */
+/* Instant Real Music Search & 30s Audio Previews (iTunes Search API — free, zero login, works for everyone!) */
 (function () {
-  const CLIENT_ID = '74589a2788df4705b5d7f9e1bc4da717';
-  const REDIRECT_URI = window.location.origin + '/';
-  const SCOPES = 'user-read-recently-played user-read-currently-playing user-top-read user-library-read';
-  const TOKEN_KEY = 'pakt_spotify_token';
-  const EXP_KEY = 'pakt_spotify_exp';
-  const VERIFIER_KEY = 'pakt_spotify_verifier';
-
-  let selectedSpotifyTrack = null;
-  let activeSpTab = 'recent';
+  let selectedTrack = null;
+  let activeTab = 'trending';
   let searchTimer = null;
+  let realAudio = null;
+  let playingPostId = null;
 
-  function randomStr(len = 64) {
-    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-    const arr = crypto.getRandomValues(new Uint8Array(len));
-    return Array.from(arr, (x) => chars[x % chars.length]).join('');
-  }
-
-  async function sha256Base64Url(plain) {
-    const data = new TextEncoder().encode(plain);
-    const hash = await crypto.subtle.digest('SHA-256', data);
-    return btoa(String.fromCharCode(...new Uint8Array(hash)))
-      .replace(/\+/g, '-')
-      .replace(/\//g, '_')
-      .replace(/=+$/, '');
-  }
-
-  function getToken() {
-    const tok = localStorage.getItem(TOKEN_KEY);
-    const exp = Number(localStorage.getItem(EXP_KEY) || 0);
-    if (!tok || Date.now() > exp) return null;
-    return tok;
-  }
+  const TAB_QUERIES = {
+    trending: 'NIKI Frank Ocean Clairo keshi',
+    chill: 'lofi chill study beats',
+    indo: 'Hindia Bernadya Sal Priadi Tulus',
+  };
 
   function fmtDur(ms) {
     if (!ms) return '';
@@ -47,115 +26,26 @@
     el.textContent = msg;
   }
 
-  async function startSpotifyLogin() {
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(EXP_KEY);
-    const verifier = randomStr(64);
-    const challenge = await sha256Base64Url(verifier);
-    localStorage.setItem(VERIFIER_KEY, verifier);
-    const params = new URLSearchParams({
-      response_type: 'code',
-      client_id: CLIENT_ID,
-      scope: SCOPES,
-      redirect_uri: REDIRECT_URI,
-      code_challenge_method: 'S256',
-      code_challenge: challenge,
-      show_dialog: 'true',
-    });
-    window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
-  }
-
-  async function handleOAuthCallback() {
-    const params = new URLSearchParams(window.location.search);
-    const code = params.get('code');
-    if (!code) return;
-    const verifier = localStorage.getItem(VERIFIER_KEY);
-    if (!verifier) return;
-
+  async function searchSongs(query, limit = 15) {
     try {
-      const res = await fetch('https://accounts.spotify.com/api/token', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: CLIENT_ID,
-          grant_type: 'authorization_code',
-          code,
-          redirect_uri: REDIRECT_URI,
-          code_verifier: verifier,
-        }),
-      });
+      const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&entity=song&limit=${limit}&country=ID`;
+      const res = await fetch(url);
+      if (!res.ok) return [];
       const data = await res.json();
-      if (data.access_token) {
-        localStorage.setItem(TOKEN_KEY, data.access_token);
-        localStorage.setItem(EXP_KEY, String(Date.now() + (data.expires_in - 60) * 1000));
-        if (typeof state !== 'undefined') {
-          state.spotifyConnected = true;
-          if (typeof save === 'function') save();
-          if (typeof renderYou === 'function') renderYou();
-        }
-        if (typeof toast === 'function') toast('Spotify connected!');
-      } else {
-        if (typeof toast === 'function') toast(data.error_description || 'Spotify login failed');
-      }
+      return (data.results || []).map((t) => ({
+        title: t.trackName,
+        artist: t.artistName,
+        art: (t.artworkUrl100 || '').replace('100x100', '200x200'),
+        previewUrl: t.previewUrl || '',
+        dur: fmtDur(t.trackTimeMillis),
+        url: `https://open.spotify.com/search/${encodeURIComponent(`${t.artistName} ${t.trackName}`)}`,
+      }));
     } catch {
-      if (typeof toast === 'function') toast('Spotify login failed');
-    } finally {
-      localStorage.removeItem(VERIFIER_KEY);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      return [];
     }
   }
 
-  async function spFetch(path) {
-    const tok = getToken();
-    if (!tok) return { error: 'no_token' };
-    try {
-      const res = await fetch(`https://api.spotify.com/v1${path}`, {
-        headers: { Authorization: `Bearer ${tok}` },
-      });
-      if (res.status === 204) return { data: null };
-      if (res.status === 401) {
-        localStorage.removeItem(TOKEN_KEY);
-        localStorage.removeItem(EXP_KEY);
-        return { error: 'expired' };
-      }
-      if (!res.ok) {
-        const bodyText = await res.text().catch(() => '');
-        return { error: `http_${res.status}`, detail: bodyText.slice(0, 180) };
-      }
-      return { data: await res.json() };
-    } catch {
-      return { error: 'network' };
-    }
-  }
-
-  async function showErrorIfAny(res) {
-    if (!res?.error) { setStatus(''); return false; }
-    const box = document.getElementById('spResultsList');
-    const loginCta = document.getElementById('spConnectInlineBtn');
-    if (box) box.innerHTML = '';
-
-    if (res.error === 'expired' || res.error === 'no_token') {
-      if (loginCta) {
-        loginCta.style.display = 'block';
-        loginCta.textContent = 'Connect Spotify';
-      }
-      setStatus('Connect Spotify to browse your recent, top, or saved songs.');
-      return true;
-    }
-
-    // You DO have a token — don't loop Reconnect unnecessarily on 403!
-    if (loginCta) loginCta.style.display = 'none';
-    if (res.error === 'http_403') {
-      setStatus(`Spotify 403: ${res.detail || 'This Spotify account is not in User Management (add its exact email in developer.spotify.com/dashboard).'}`);
-    } else if (res.detail) {
-      setStatus(`Spotify (${res.error}): ${res.detail}`);
-    } else {
-      setStatus(`Spotify error (${res.error}).`);
-    }
-    return true;
-  }
-
-  function renderTrackResults(tracks) {
+  function renderResults(tracks) {
     const container = document.getElementById('spResultsList');
     if (!container) return;
     if (!tracks.length) {
@@ -164,139 +54,136 @@
     }
     container.innerHTML = tracks
       .map((tr) => {
-        const artist = (tr.artists || []).map((a) => a.name).join(', ');
-        const art = tr.album?.images?.[2]?.url || tr.album?.images?.[1]?.url || tr.album?.images?.[0]?.url || '';
-        const dur = fmtDur(tr.duration_ms);
-        const payload = encodeURIComponent(JSON.stringify({
-          title: tr.name,
-          artist,
-          url: tr.external_urls?.spotify || 'https://open.spotify.com',
-          previewUrl: tr.preview_url || '',
-          art,
-        }));
+        const payload = encodeURIComponent(JSON.stringify(tr));
         return `
           <button type="button" class="sp-result-row" data-pick-sp="${payload}">
-            ${art ? `<img class="sp-art" src="${art}" alt="" />` : `<span class="spotify-disc">♪</span>`}
+            ${tr.art ? `<img class="sp-art" src="${tr.art}" alt="" loading="lazy" />` : `<span class="spotify-disc">♪</span>`}
             <div style="min-width:0;flex:1;text-align:left">
-              <div class="spotify-title">${tr.name}</div>
-              <div class="spotify-artist">${artist}${dur ? ' · ' + dur : ''}</div>
+              <div class="spotify-title">${tr.title}</div>
+              <div class="spotify-artist">${tr.artist}${tr.dur ? ' · ' + tr.dur : ''}</div>
             </div>
+            ${tr.previewUrl ? `<span class="meta" style="font-size:0.72rem">▶</span>` : ''}
           </button>`;
       })
       .join('');
   }
 
-  async function loadTabTracks(tab = activeSpTab) {
-    activeSpTab = tab;
-    document.querySelectorAll('[data-sp-tab]').forEach((b) => b.classList.toggle('active', b.dataset.spTab === tab));
+  async function loadTab(tab = activeTab) {
+    activeTab = tab;
+    document.querySelectorAll('[data-sp-tab]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.spTab === tab);
+    });
     const loginCta = document.getElementById('spConnectInlineBtn');
-    const tok = getToken();
-    if (!tok) {
-      if (loginCta) loginCta.style.display = 'block';
-      document.getElementById('spResultsList').innerHTML = '';
-      setStatus('Connect Spotify to pick from your recent, top, or saved songs.');
-      return;
-    }
     if (loginCta) loginCta.style.display = 'none';
-    setStatus('Loading…');
-
-    if (tab === 'recent') {
-      const tracks = [];
-      const seen = new Set();
-      const np = await spFetch('/me/player/currently-playing');
-      if (np.error === 'expired' || np.error?.startsWith('http_403')) return showErrorIfAny(np);
-      if (np.data?.item?.id) { seen.add(np.data.item.id); tracks.push(np.data.item); }
-      const rec = await spFetch('/me/player/recently-played?limit=15');
-      if (showErrorIfAny(rec)) return;
-      (rec.data?.items || []).forEach((it) => {
-        if (it?.track?.id && !seen.has(it.track.id)) { seen.add(it.track.id); tracks.push(it.track); }
-      });
-      setStatus('');
-      return renderTrackResults(tracks);
-    }
-    if (tab === 'top') {
-      const top = await spFetch('/me/top/tracks?limit=15');
-      if (showErrorIfAny(top)) return;
-      setStatus('');
-      return renderTrackResults(top.data?.items || []);
-    }
-    const saved = await spFetch('/me/tracks?limit=15');
-    if (showErrorIfAny(saved)) return;
+    setStatus('Loading songs…');
+    const tracks = await searchSongs(TAB_QUERIES[tab] || TAB_QUERIES.trending, 14);
     setStatus('');
-    return renderTrackResults((saved.data?.items || []).map((it) => it.track).filter(Boolean));
+    renderResults(tracks);
   }
 
-  function wireUI() {
-    const spBtn = document.getElementById('connectSpotifyBtn');
-    if (spBtn) {
-      const fresh = spBtn.cloneNode(true);
-      spBtn.replaceWith(fresh);
-      fresh.addEventListener('click', () => {
-        if (getToken()) {
-          localStorage.removeItem(TOKEN_KEY);
-          localStorage.removeItem(EXP_KEY);
-          if (typeof state !== 'undefined') { state.spotifyConnected = false; save(); renderYou(); }
-          if (typeof toast === 'function') toast('Spotify disconnected');
-        } else {
-          startSpotifyLogin();
-        }
-      });
+  // Upgrade feed sound button to play the REAL 30-second audio preview when available!
+  function stopRealAudio() {
+    if (realAudio) {
+      realAudio.pause();
+      realAudio = null;
     }
+    playingPostId = null;
+    document.querySelectorAll('.sound-fab').forEach((b) => {
+      b.classList.remove('playing');
+      b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+    });
+  }
+
+  window.playSongPreview = function (postId) {
+    if (playingPostId === postId) {
+      stopRealAudio();
+      return;
+    }
+    stopRealAudio();
+    const post = (typeof state !== 'undefined' ? state.posts : []).find((p) => p.id === postId);
+    if (!post?.song?.previewUrl) return;
+    playingPostId = postId;
+    realAudio = new Audio(post.song.previewUrl);
+    realAudio.loop = true;
+    realAudio.volume = 0.7;
+    realAudio.play().catch(() => {});
+    const btn = document.querySelector(`[data-toggle-audio="${postId}"]`);
+    if (btn) {
+      btn.classList.add('playing');
+      btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`;
+    }
+  };
+
+  function wireUI() {
+    // Update tab labels to instant universal categories (no 403 login wall!)
+    const tabMap = [
+      ['recent', 'trending', 'For you'],
+      ['top', 'chill', 'Study'],
+      ['saved', 'indo', 'Indo'],
+    ];
+    tabMap.forEach(([oldId, newId, label]) => {
+      const btn = document.querySelector(`[data-sp-tab="${oldId}"]`);
+      if (btn) {
+        btn.dataset.spTab = newId;
+        btn.textContent = label;
+      }
+    });
+
+    const spMeta = document.getElementById('spotifyStatusMeta');
+    if (spMeta) spMeta.textContent = 'Ready · Free search';
 
     document.getElementById('openMusicSheetBtn')?.addEventListener('click', () => {
       document.getElementById('musicSheet').classList.add('open');
-      loadTabTracks(activeSpTab);
+      loadTab(activeTab);
     });
-
-    document.getElementById('spConnectInlineBtn')?.addEventListener('click', startSpotifyLogin);
 
     document.querySelectorAll('[data-sp-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.getElementById('spSearchInput').value = '';
-        loadTabTracks(btn.dataset.spTab);
+        const inp = document.getElementById('spSearchInput');
+        if (inp) inp.value = '';
+        loadTab(btn.dataset.spTab);
       });
     });
 
     document.getElementById('spSearchInput')?.addEventListener('input', (e) => {
       const q = e.target.value.trim();
       clearTimeout(searchTimer);
-      if (!q) return loadTabTracks(activeSpTab);
+      if (!q) return loadTab(activeTab);
       searchTimer = setTimeout(async () => {
         setStatus('Searching…');
-        const res = await spFetch(`/search?type=track&limit=12&q=${encodeURIComponent(q)}`);
-        if (showErrorIfAny(res)) return;
+        const tracks = await searchSongs(q, 15);
         setStatus('');
-        renderTrackResults(res.data?.tracks?.items || []);
-      }, 300);
+        renderResults(tracks);
+      }, 280);
     });
 
     document.addEventListener('click', (e) => {
       const row = e.target.closest('[data-pick-sp]');
       if (!row) return;
       try {
-        selectedSpotifyTrack = JSON.parse(decodeURIComponent(row.dataset.pickSp));
+        selectedTrack = JSON.parse(decodeURIComponent(row.dataset.pickSp));
         const lbl = document.getElementById('musicTriggerLabel');
-        if (lbl) lbl.textContent = `${selectedSpotifyTrack.title} · ${selectedSpotifyTrack.artist}`;
+        if (lbl) lbl.textContent = `${selectedTrack.title} · ${selectedTrack.artist}`;
         const badge = document.getElementById('spSelectedBadge');
         if (badge) {
           badge.style.display = 'flex';
-          badge.innerHTML = `<span class="meta">♪ <strong>${selectedSpotifyTrack.title}</strong> · ${selectedSpotifyTrack.artist}</span><button type="button" class="mini-icon-del" id="spClearTrackBtn">×</button>`;
+          badge.innerHTML = `<span class="meta"><strong>${selectedTrack.title}</strong> · ${selectedTrack.artist}</span><button type="button" class="mini-icon-del" id="spClearTrackBtn">×</button>`;
           badge.querySelector('#spClearTrackBtn')?.addEventListener('click', () => {
-            selectedSpotifyTrack = null;
+            selectedTrack = null;
             badge.style.display = 'none';
             if (lbl) lbl.textContent = 'Add music from Spotify';
           });
         }
         const urlInput = document.getElementById('postSpotifyUrl');
-        if (urlInput) urlInput.value = selectedSpotifyTrack.url;
+        if (urlInput) urlInput.value = selectedTrack.url;
         document.getElementById('musicSheet').classList.remove('open');
       } catch {}
     });
 
     document.getElementById('postForm')?.addEventListener('submit', () => {
-      if (!selectedSpotifyTrack) return;
-      const chosen = { ...selectedSpotifyTrack };
-      selectedSpotifyTrack = null;
+      if (!selectedTrack) return;
+      const chosen = { ...selectedTrack };
+      selectedTrack = null;
       const lbl = document.getElementById('musicTriggerLabel');
       if (lbl) lbl.textContent = 'Add music from Spotify';
       const badge = document.getElementById('spSelectedBadge');
@@ -309,13 +196,7 @@
         }
       }, 80);
     });
-
-    if (getToken() && typeof state !== 'undefined') {
-      state.spotifyConnected = true;
-      if (typeof renderYou === 'function') renderYou();
-    }
   }
 
-  handleOAuthCallback().then(wireUI);
-  window.paktSpotify = { getToken, startSpotifyLogin, loadTabTracks };
+  wireUI();
 })();

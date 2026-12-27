@@ -589,6 +589,7 @@ let lastTapTime = 0;
 let pendingPlanTasks = [];
 let expandedTaskIds = new Set();
 let pendingBriefPdf = null;
+let briefInputMode = 'text';
 let editingPostId = null;
 let editingPostPrivacy = 'public';
 let viewingStoryUserId = null;
@@ -771,13 +772,16 @@ function renderPlanPreview() {
   const total = pendingPlanTasks.reduce((s, x) => s + x.pts, 0);
   document.getElementById('planTotalPts').textContent = `${total} pts`;
   list.innerHTML = pendingPlanTasks
-    .map((tk) => {
+    .map((tk, idx) => {
       const cls = tk.level === 'heavy' ? 'w-heavy' : tk.level === 'med' ? 'w-med' : 'w-light';
       const lbl = tk.level === 'heavy' ? 'Heavy · 3' : tk.level === 'med' ? 'Med · 2' : 'Light · 1';
       return `<div class="plan-card">
                 <div class="plan-card-top">
                   <span class="plan-card-title">${esc(tk.title)}</span>
-                  <span class="weight-pill ${cls}">${lbl}</span>
+                  <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                    <span class="weight-pill ${cls}">${lbl}</span>
+                    <button class="plan-card-del" data-del-plan="${idx}" type="button" aria-label="Remove task">×</button>
+                  </div>
                 </div>
                 <div class="plan-desc">${esc(tk.note)}</div>
               </div>`;
@@ -1313,7 +1317,7 @@ function renderGroups() {
       const isExp = expandedTaskIds.has(task.id);
       const subHtml = isExp
         ? `<div class="subtask-box">
-             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div>`).join('')}
+             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><div class="subtask-main" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div><button class="subtask-del-btn" data-del-sub="${task.id}::${s.id}" type="button" aria-label="Delete step">×</button></div>`).join('')}
              <form class="subtask-add-row" data-add-sub-form="${task.id}">
                <input type="text" placeholder="${state.lang === 'id' ? '+ Tambah sub-bab...' : '+ Add sub-step...'}" required />
                <button type="submit">+</button>
@@ -1945,11 +1949,36 @@ document.addEventListener('click', (e) => {
   const delG = e.target.closest('[data-del-gtask]');
   if (delG) {
     const g = getGroup();
+    if (!g) return;
     g.tasks = g.tasks.filter((x) => x.id !== delG.dataset.delGtask);
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
     save();
     renderGroups();
     renderTasks();
     return toast(t('taskRemoved'));
+  }
+
+  const delSub = e.target.closest('[data-del-sub]');
+  if (delSub) {
+    const [tid, sid] = delSub.dataset.delSub.split('::');
+    const g = getGroup();
+    const task = g?.tasks.find((x) => x.id === tid);
+    if (task && Array.isArray(task.subtasks)) {
+      task.subtasks = task.subtasks.filter((s) => s.id !== sid);
+      if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+      save();
+      renderGroups();
+      return toast(state.lang === 'id' ? 'Sub-bab dihapus' : 'Sub-step removed');
+    }
+    return;
+  }
+
+  const delPlan = e.target.closest('[data-del-plan]');
+  if (delPlan) {
+    const idx = Number(delPlan.dataset.delPlan);
+    pendingPlanTasks.splice(idx, 1);
+    renderPlanPreview();
+    return;
   }
 
   const delP = e.target.closest('[data-del-ptask]');
@@ -2124,40 +2153,133 @@ Write 3-minute demo script
 Proofread PDF & final submission`;
 });
 
-document.getElementById('briefFileInput').addEventListener('change', (e) => {
+function setBriefMode(mode) {
+  briefInputMode = mode === 'file' ? 'file' : 'text';
+  document.getElementById('briefTabText')?.classList.toggle('active', briefInputMode === 'text');
+  document.getElementById('briefTabFile')?.classList.toggle('active', briefInputMode === 'file');
+  const tp = document.getElementById('briefTextPanel');
+  const fp = document.getElementById('briefFilePanel');
+  if (tp) tp.style.display = briefInputMode === 'text' ? 'block' : 'none';
+  if (fp) fp.style.display = briefInputMode === 'file' ? 'block' : 'none';
+}
+
+function updateBriefFileUI() {
+  const dz = document.getElementById('briefDropzone');
+  const card = document.getElementById('briefFileCard');
+  if (!dz || !card) return;
+  if (pendingBriefPdf) {
+    dz.style.display = 'none';
+    card.style.display = 'flex';
+    document.getElementById('briefFileName').textContent = pendingBriefPdf.name;
+    const info = pendingBriefPdf.text
+      ? (state.lang === 'id'
+          ? `${pendingBriefPdf.pages || 1} hal · ${pendingBriefPdf.text.length.toLocaleString()} karakter siap dibaca AI`
+          : `${pendingBriefPdf.pages || 1} pg · ${pendingBriefPdf.text.length.toLocaleString()} chars ready for AI`)
+      : (state.lang === 'id' ? 'PDF scan — akan dibaca lewat cadangan AI' : 'Scanned PDF — will use AI fallback');
+    document.getElementById('briefFileMeta').textContent = info;
+  } else {
+    dz.style.display = 'flex';
+    card.style.display = 'none';
+  }
+}
+
+async function ensurePdfJs() {
+  if (window.pdfjsLib) return window.pdfjsLib;
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload = resolve;
+    s.onerror = () => reject(new Error('Failed to load PDF reader'));
+    document.head.appendChild(s);
+  });
+  if (window.pdfjsLib) {
+    window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  }
+  return window.pdfjsLib;
+}
+
+async function extractPdfText(file) {
+  const pdfjs = await ensurePdfJs();
+  const buf = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: buf }).promise;
+  const maxPages = Math.min(doc.numPages, 25);
+  const chunks = [];
+  for (let p = 1; p <= maxPages; p++) {
+    const page = await doc.getPage(p);
+    const tc = await page.getTextContent();
+    const line = tc.items.map((it) => it.str || '').join(' ').replace(/\s+/g, ' ').trim();
+    if (line) chunks.push(line);
+    if (chunks.join('\n').length > 12000) break;
+  }
+  return { text: chunks.join('\n\n').slice(0, 12000), pages: doc.numPages };
+}
+
+document.getElementById('briefTabText')?.addEventListener('click', () => setBriefMode('text'));
+document.getElementById('briefTabFile')?.addEventListener('click', () => setBriefMode('file'));
+document.getElementById('clearBriefFileBtn')?.addEventListener('click', () => {
+  pendingBriefPdf = null;
+  document.getElementById('briefFileInput').value = '';
+  updateBriefFileUI();
+});
+
+document.getElementById('briefFileInput').addEventListener('change', async (e) => {
   const file = e.target.files[0];
   if (!file) return;
+  setBriefMode('file');
   if (file.name.toLowerCase().endsWith('.pdf')) {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const b64 = String(reader.result || '').split(',')[1] || '';
-      pendingBriefPdf = { name: file.name, base64: b64 };
-      document.getElementById('briefTextInput').value = `PDF attached: ${file.name}`;
-      toast(state.lang === 'id' ? `PDF siap dibaca AI: ${file.name}` : `PDF ready for AI: ${file.name}`);
-    };
-    reader.readAsDataURL(file);
+    const dropTitle = document.getElementById('briefDropTitle');
+    const orig = dropTitle ? dropTitle.textContent : '';
+    if (dropTitle) dropTitle.textContent = state.lang === 'id' ? 'Membaca isi PDF…' : 'Reading PDF text…';
+    try {
+      const extracted = await extractPdfText(file);
+      let b64 = '';
+      if (!extracted.text) {
+        b64 = await new Promise((resolve) => {
+          const r = new FileReader();
+          r.onload = () => resolve(String(r.result || '').split(',')[1] || '');
+          r.readAsDataURL(file);
+        });
+      }
+      pendingBriefPdf = { name: file.name, text: extracted.text, pages: extracted.pages, base64: b64 };
+      updateBriefFileUI();
+      toast(extracted.text
+        ? (state.lang === 'id' ? `PDF berhasil dibaca (${extracted.pages} hal)!` : `PDF extracted (${extracted.pages} pages)!`)
+        : (state.lang === 'id' ? 'PDF tanpa teks — siap pakai cadangan AI' : 'Scanned PDF attached'));
+    } catch {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const b64 = String(reader.result || '').split(',')[1] || '';
+        pendingBriefPdf = { name: file.name, text: '', pages: 0, base64: b64 };
+        updateBriefFileUI();
+        toast(state.lang === 'id' ? 'PDF dilampirkan (mode cadangan)' : 'PDF attached (fallback mode)');
+      };
+      reader.readAsDataURL(file);
+    } finally {
+      if (dropTitle) dropTitle.textContent = orig || 'Tap to choose PDF or TXT';
+    }
     return;
   }
-  pendingBriefPdf = null;
   const reader = new FileReader();
   reader.onload = () => {
-    document.getElementById('briefTextInput').value = String(reader.result || '').slice(0, 6000);
+    const txt = String(reader.result || '').slice(0, 12000);
+    pendingBriefPdf = { name: file.name, text: txt, pages: 1, base64: '' };
+    updateBriefFileUI();
     toast(`Loaded ${file.name}`);
   };
   reader.readAsText(file);
 });
 
-document.getElementById('briefTextInput').addEventListener('input', () => {
-  if (pendingBriefPdf) {
-    const val = document.getElementById('briefTextInput').value;
-    if (!val.startsWith('PDF attached:')) pendingBriefPdf = null;
-  }
-});
-
 document.getElementById('generatePlanBtn').addEventListener('click', async () => {
-  const text = document.getElementById('briefTextInput').value.trim();
-  if (!text && !pendingBriefPdf) {
-    return toast(state.lang === 'id' ? 'Isi brief atau upload PDF dulu ya!' : 'Paste a brief or upload a PDF first');
+  const isFile = briefInputMode === 'file';
+  const typedText = document.getElementById('briefTextInput').value.trim();
+  const payloadText = isFile ? (pendingBriefPdf?.text || '') : typedText;
+  const payloadB64 = isFile ? (pendingBriefPdf?.text ? '' : (pendingBriefPdf?.base64 || '')) : '';
+  const payloadName = isFile ? (pendingBriefPdf?.name || '') : '';
+
+  if (!payloadText && !payloadB64) {
+    return toast(isFile
+      ? (state.lang === 'id' ? 'Upload file PDF atau TXT dulu ya!' : 'Upload a PDF or TXT file first')
+      : (state.lang === 'id' ? 'Isi brief tugasnya dulu ya!' : 'Paste your assignment brief first'));
   }
   const btn = document.getElementById('generatePlanBtn');
   const origLabel = btn.textContent;
@@ -2170,9 +2292,9 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        text: pendingBriefPdf ? '' : text,
-        pdfBase64: pendingBriefPdf?.base64 || '',
-        pdfName: pendingBriefPdf?.name || '',
+        text: payloadText,
+        pdfBase64: payloadB64,
+        pdfName: payloadName,
         memberCount: g ? Math.max(1, g.memberIds.length) : 3,
         lang: state.lang,
       }),
@@ -2227,8 +2349,12 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
     });
   });
   runFairSpinAll(g);
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
   pendingPlanTasks = [];
   pendingBriefPdf = null;
+  const fIn = document.getElementById('briefFileInput');
+  if (fIn) fIn.value = '';
+  updateBriefFileUI();
   document.getElementById('planPreviewWrap').style.display = 'none';
   document.getElementById('briefTextInput').value = '';
   closeSheet('planSheet');
@@ -2236,6 +2362,24 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
   renderGroups();
   renderTasks();
   triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
+});
+
+document.getElementById('deleteGroupBtn')?.addEventListener('click', async () => {
+  const g = getGroup();
+  if (!g) return;
+  const msg = state.lang === 'id'
+    ? `Hapus grup "${g.name}"? Tindakan ini akan menghapus grup dari HP-mu (dan semua anggota jika kamu pembuat grup).`
+    : `Delete group "${g.name}"? This removes it from your phone (and for all members if you created it).`;
+  if (!window.confirm(msg)) return;
+  if (window.paktFirebase?.deleteGroup) await window.paktFirebase.deleteGroup(g);
+  state.groups = state.groups.filter((x) => x.id !== g.id);
+  state.activeGroupId = state.groups[0]?.id || null;
+  activeGroupTaskFilter = 'all';
+  closeSheet('inviteSheet');
+  save();
+  renderGroups();
+  renderTasks();
+  toast(state.lang === 'id' ? `Grup "${g.name}" dihapus` : `Deleted "${g.name}"`);
 });
 
 document.getElementById('fairSpinAllBtn').addEventListener('click', () => {

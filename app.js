@@ -588,6 +588,7 @@ let activeGroupTaskFilter = 'all';
 let lastTapTime = 0;
 let pendingPlanTasks = [];
 let expandedTaskIds = new Set();
+let pendingBriefPdf = null;
 let editingPostId = null;
 let editingPostPrivacy = 'public';
 let viewingStoryUserId = null;
@@ -2127,24 +2128,76 @@ document.getElementById('briefFileInput').addEventListener('change', (e) => {
   const file = e.target.files[0];
   if (!file) return;
   if (file.name.toLowerCase().endsWith('.pdf')) {
-    document.getElementById('briefTextInput').value =
-      `File uploaded: ${file.name}\nChapter 1 Introduction & goals\nChapter 2 Literature & user research\nChapter 3 Analysis & core solution\nSlide deck presentation\nFinal PDF formatting & submission`;
-    toast(`Loaded ${file.name}`);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const b64 = String(reader.result || '').split(',')[1] || '';
+      pendingBriefPdf = { name: file.name, base64: b64 };
+      document.getElementById('briefTextInput').value = `PDF attached: ${file.name}`;
+      toast(state.lang === 'id' ? `PDF siap dibaca AI: ${file.name}` : `PDF ready for AI: ${file.name}`);
+    };
+    reader.readAsDataURL(file);
     return;
   }
+  pendingBriefPdf = null;
   const reader = new FileReader();
   reader.onload = () => {
-    document.getElementById('briefTextInput').value = String(reader.result || '').slice(0, 3000);
+    document.getElementById('briefTextInput').value = String(reader.result || '').slice(0, 6000);
     toast(`Loaded ${file.name}`);
   };
   reader.readAsText(file);
 });
 
-document.getElementById('generatePlanBtn').addEventListener('click', () => {
+document.getElementById('generatePlanBtn').addEventListener('click', async () => {
   const text = document.getElementById('briefTextInput').value.trim();
-  if (!text) return toast(state.lang === 'id' ? 'Isi brief dulu ya!' : 'Paste a brief first');
-  pendingPlanTasks = parseBriefToTasks(text);
-  renderPlanPreview();
+  if (!text && !pendingBriefPdf) {
+    return toast(state.lang === 'id' ? 'Isi brief atau upload PDF dulu ya!' : 'Paste a brief or upload a PDF first');
+  }
+  const btn = document.getElementById('generatePlanBtn');
+  const origLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = state.lang === 'id' ? 'AI sedang membaca & memecah tugas…' : 'AI is reading & splitting tasks…';
+
+  try {
+    const g = getGroup();
+    const res = await fetch('/api/split', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        text: pendingBriefPdf ? '' : text,
+        pdfBase64: pendingBriefPdf?.base64 || '',
+        pdfName: pendingBriefPdf?.name || '',
+        memberCount: g ? Math.max(1, g.memberIds.length) : 3,
+        lang: state.lang,
+      }),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.tasks) && data.tasks.length) {
+        pendingPlanTasks = data.tasks.map((tk, i) => ({
+          title: String(tk.title || 'Task').slice(0, 72),
+          level: ['light', 'med', 'heavy'].includes(tk.level) ? tk.level : 'med',
+          pts: Number(tk.pts) || (tk.level === 'heavy' ? 3 : tk.level === 'light' ? 1 : 2),
+          note: String(tk.note || ''),
+          subtasks: (Array.isArray(tk.subtasks) ? tk.subtasks : []).map((st, idx) => ({
+            id: `st_${Date.now()}_${i}_${idx}`,
+            title: String(st),
+            done: false,
+          })),
+        }));
+        renderPlanPreview();
+        toast(state.lang === 'id' ? 'Rencana dibuat oleh Gemini AI!' : 'Plan crafted by Gemini AI!');
+        return;
+      }
+    }
+    throw new Error('fallback');
+  } catch {
+    pendingPlanTasks = parseBriefToTasks(text);
+    renderPlanPreview();
+    toast(state.lang === 'id' ? 'Memakai pemecah lokal (pastikan GEMINI_API_KEY aktif di Vercel)' : 'Using local splitter (check GEMINI_API_KEY in Vercel)');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = origLabel;
+  }
 });
 
 document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
@@ -2164,6 +2217,7 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
   });
   runFairSpinAll(g);
   pendingPlanTasks = [];
+  pendingBriefPdf = null;
   document.getElementById('planPreviewWrap').style.display = 'none';
   document.getElementById('briefTextInput').value = '';
   closeSheet('planSheet');

@@ -617,9 +617,43 @@ const save = () => {
   }
   if (typeof window.__paktSync === 'function') window.__paktSync(state);
 };
-const getMember = (id) => state.members.find((m) => m.id === id) || state.members[0];
+const getMember = (id) => {
+  if (!id) return state.members[0];
+  if (id === 'u_me') return state.members.find((m) => m.id === state.userId || m.id === 'u_me') || state.members[0];
+  const found = state.members.find((m) => m.id === id);
+  if (found) return found;
+  return {
+    id,
+    name: 'Member',
+    handle: '@member',
+    following: false,
+    avatar: state.members[0]?.avatar || { style: 'adventurer', seed: id, bg: '#F4F3EF' },
+  };
+};
 const getMe = () => getMember(state.userId);
-const getGroup = () => state.groups.find((g) => g.id === state.activeGroupId) || state.groups[0];
+const activeGroupsList = () => state.groups.filter((g) => !g.archived);
+const getGroup = () => {
+  const active = activeGroupsList();
+  return active.find((g) => g.id === state.activeGroupId) || active[0] || null;
+};
+const isMyTaskOwner = (ownerId) => Boolean(ownerId) && (ownerId === state.userId || ownerId === 'u_me' || (window.paktFirebase?.auth?.currentUser?.uid && ownerId === window.paktFirebase.auth.currentUser.uid));
+function dedupeMemberIds(ids = []) {
+  const uid = window.paktFirebase?.auth?.currentUser?.uid || state.userId;
+  const seenIds = new Set();
+  const seenHandles = new Set();
+  const out = [];
+  ids.forEach((rawId) => {
+    const id = rawId === 'u_me' && uid ? uid : rawId;
+    if (!id || seenIds.has(id)) return;
+    const m = getMember(id);
+    const hKey = m?.handle && m.handle !== '@member' ? m.handle.toLowerCase() : id;
+    if (seenHandles.has(hKey)) return;
+    seenIds.add(id);
+    seenHandles.add(hKey);
+    out.push(id);
+  });
+  return out;
+}
 
 function esc(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -1238,11 +1272,43 @@ const ST_CLS = { todo: 'st-todo', doing: 'st-doing', stuck: 'st-stuck', done: 's
 const ST_KEY = { todo: 'stTodo', doing: 'stDoing', stuck: 'stStuck', done: 'stDone' };
 
 function renderGroups() {
+  const activeList = activeGroupsList();
+  const archivedList = state.groups.filter((g) => g.archived);
+  const archWrap = document.getElementById('archivedGroupsWrap');
+  const archEl = document.getElementById('archivedGroupsList');
+  if (archWrap && archEl) {
+    archWrap.style.display = archivedList.length ? 'block' : 'none';
+    const lbl = document.getElementById('archivedGroupsLabel');
+    if (lbl) lbl.textContent = state.lang === 'id' ? `Diarsipkan (${archivedList.length})` : `Archived (${archivedList.length})`;
+    archEl.innerHTML = archivedList.map((ag) => `
+      <div class="archived-row">
+        <div style="min-width:0;flex:1">
+          <div class="t-title">${esc(ag.name)}</div>
+          <div class="meta">${esc(ag.course || '')} · ${ag.tasks.filter((x) => x.status === 'done').length}/${ag.tasks.length}</div>
+        </div>
+        <div class="archived-row-actions">
+          <button class="ghost-btn" data-restore-group="${ag.id}" type="button">${state.lang === 'id' ? 'Pulihkan' : 'Restore'}</button>
+          <button class="mini-icon-del" data-del-group-id="${ag.id}" type="button" aria-label="Delete group">×</button>
+        </div>
+      </div>`).join('');
+  }
+
   const g = getGroup();
+  const archBtn = document.getElementById('archiveGroupDirectBtn');
+  const delBtn = document.getElementById('deleteGroupDirectBtn');
+  if (archBtn) {
+    archBtn.style.display = g ? '' : 'none';
+    archBtn.textContent = state.lang === 'id' ? 'Arsip' : 'Archive';
+  }
+  if (delBtn) {
+    delBtn.style.display = g ? '' : 'none';
+    delBtn.textContent = state.lang === 'id' ? 'Hapus' : 'Delete';
+  }
+
   if (!g) {
     document.getElementById('groupChips').innerHTML = '';
     document.getElementById('activeGroupCourse').textContent = 'START HERE';
-    document.getElementById('activeGroupName').textContent = state.lang === 'id' ? 'Belum ada grup' : 'No groups yet';
+    document.getElementById('activeGroupName').textContent = state.lang === 'id' ? 'Belum ada grup aktif' : 'No active groups';
     document.getElementById('activeGroupDue').textContent = state.lang === 'id' ? 'Tekan + Baru untuk membuat kelompok pertamamu.' : 'Tap + New to start your first group.';
     document.getElementById('activeGroupBar').style.width = '0%';
     document.getElementById('activeGroupRoster').innerHTML = '';
@@ -1253,7 +1319,9 @@ function renderGroups() {
     document.getElementById('pikoStripMsg').textContent = state.lang === 'id' ? 'Buat grup pertamamu, lalu bagikan tugas bareng!' : 'Start a group and split your first project fairly.';
     return;
   }
-  document.getElementById('groupChips').innerHTML = state.groups
+  // Keep roster deduplicated in place
+  g.memberIds = dedupeMemberIds(g.memberIds || []);
+  document.getElementById('groupChips').innerHTML = activeList
     .map((x) => `<button class="g-chip ${x.id === g.id ? 'active' : ''}" data-select-group="${x.id}" type="button">${esc(x.name)}</button>`)
     .join('');
 
@@ -1361,7 +1429,40 @@ function renderTasks() {
   const done = state.personalTasks.filter((x) => x.done).length;
   document.getElementById('personalRatio').textContent = `${done}/${state.personalTasks.length}`;
 
-  const myOpenGroupTasks = state.groups.reduce((sum, g) => sum + g.tasks.filter((tk) => tk.ownerId === state.userId && tk.status !== 'done').length, 0);
+  const myGroupTasks = [];
+  activeGroupsList().forEach((grp) => {
+    (grp.tasks || []).forEach((tk) => {
+      if (isMyTaskOwner(tk.ownerId)) myGroupTasks.push({ group: grp, task: tk });
+    });
+  });
+  const myGroupDone = myGroupTasks.filter((x) => x.task.status === 'done').length;
+  const myOpenGroupTasks = myGroupTasks.length - myGroupDone;
+
+  const gtLbl = document.getElementById('myGroupTasksLabel');
+  if (gtLbl) gtLbl.textContent = state.lang === 'id' ? 'Dari grup kamu' : 'From your groups';
+  const gtRatio = document.getElementById('myGroupTasksRatio');
+  if (gtRatio) gtRatio.textContent = `${myGroupDone}/${myGroupTasks.length}`;
+
+  const gtRows = document.getElementById('myGroupTaskRows');
+  if (gtRows) {
+    gtRows.innerHTML = myGroupTasks.length
+      ? myGroupTasks.map(({ group, task }) => `
+          <div class="t-row">
+            <div style="flex:1;min-width:0">
+              <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''}</div>
+              <div class="t-meta">
+                <button class="group-badge-pill" data-jump-group="${group.id}" type="button">${esc(group.name)}</button>
+                ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
+                <a class="cal-link" href="${gcalUrl(`${group.name}: ${task.title}`, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
+              </div>
+            </div>
+            <div class="t-right">
+              <button class="st-pill ${ST_CLS[task.status]}" data-cycle-my-gtask="${group.id}::${task.id}" type="button">${t(ST_KEY[task.status])}</button>
+            </div>
+          </div>`).join('')
+      : `<p class="meta" style="padding:10px 0">${state.lang === 'id' ? 'Belum ada tugas grup yang kebagian ke kamu.' : 'No group tasks assigned to you yet.'}</p>`;
+  }
+
   const fBox = document.getElementById('focusSummaryBox');
   if (fBox) {
     fBox.innerHTML = `<div><strong>${t('crossGroupLabel')}</strong><div class="meta">${myOpenGroupTasks} ${t('openTasksSuffix')}</div></div><span class="focus-summary-num">${myOpenGroupTasks}</span>`;
@@ -2046,11 +2147,15 @@ document.addEventListener('click', (e) => {
   const cyc = e.target.closest('[data-cycle-gtask]');
   if (cyc) {
     const g = getGroup();
+    if (!g) return;
     const task = g.tasks.find((x) => x.id === cyc.dataset.cycleGtask);
+    if (!task) return;
     const ord = ['todo', 'doing', 'stuck', 'done'];
     task.status = ord[(ord.indexOf(task.status) + 1) % ord.length];
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
     save();
     renderGroups();
+    renderTasks();
     if (task.status === 'done') {
       const allDone = g.tasks.length > 0 && g.tasks.every((x) => x.status === 'done');
       triggerCelebrate(
@@ -2058,6 +2163,60 @@ document.addEventListener('click', (e) => {
         allDone ? t('pikoAllDoneSub') : t('pikoDoneSub')
       );
     }
+    return;
+  }
+
+  const cycMyG = e.target.closest('[data-cycle-my-gtask]');
+  if (cycMyG) {
+    const [gid, tid] = cycMyG.dataset.cycleMyGtask.split('::');
+    const g = state.groups.find((x) => x.id === gid);
+    const task = g?.tasks?.find((x) => x.id === tid);
+    if (!task) return;
+    const ord = ['todo', 'doing', 'stuck', 'done'];
+    task.status = ord[(ord.indexOf(task.status) + 1) % ord.length];
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+    save();
+    renderGroups();
+    renderTasks();
+    if (task.status === 'done') {
+      const allDone = g.tasks.length > 0 && g.tasks.every((x) => x.status === 'done');
+      triggerCelebrate(
+        allDone ? t('pikoAllDoneTitle') : t('pikoDoneTitle'),
+        allDone ? t('pikoAllDoneSub') : t('pikoDoneSub')
+      );
+    }
+    return;
+  }
+
+  const jumpGrp = e.target.closest('[data-jump-group]');
+  if (jumpGrp) {
+    state.activeGroupId = jumpGrp.dataset.jumpGroup;
+    activeGroupTaskFilter = 'all';
+    save();
+    renderGroups();
+    switchTab('groups');
+    return;
+  }
+
+  const restoreGrp = e.target.closest('[data-restore-group]');
+  if (restoreGrp) {
+    const g = state.groups.find((x) => x.id === restoreGrp.dataset.restoreGroup);
+    if (g) {
+      g.archived = false;
+      state.activeGroupId = g.id;
+      if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+      save();
+      renderGroups();
+      renderTasks();
+      toast(state.lang === 'id' ? `Grup "${g.name}" dipulihkan` : `Restored "${g.name}"`);
+    }
+    return;
+  }
+
+  const delArchGrp = e.target.closest('[data-del-group-id]');
+  if (delArchGrp) {
+    const g = state.groups.find((x) => x.id === delArchGrp.dataset.delGroupId);
+    if (g) deleteGroupWithConfirm(g);
     return;
   }
 
@@ -2364,8 +2523,7 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
   triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
 });
 
-document.getElementById('deleteGroupBtn')?.addEventListener('click', async () => {
-  const g = getGroup();
+async function deleteGroupWithConfirm(g) {
   if (!g) return;
   const msg = state.lang === 'id'
     ? `Hapus grup "${g.name}"? Tindakan ini akan menghapus grup dari HP-mu (dan semua anggota jika kamu pembuat grup).`
@@ -2373,13 +2531,28 @@ document.getElementById('deleteGroupBtn')?.addEventListener('click', async () =>
   if (!window.confirm(msg)) return;
   if (window.paktFirebase?.deleteGroup) await window.paktFirebase.deleteGroup(g);
   state.groups = state.groups.filter((x) => x.id !== g.id);
-  state.activeGroupId = state.groups[0]?.id || null;
+  state.activeGroupId = activeGroupsList()[0]?.id || null;
   activeGroupTaskFilter = 'all';
   closeSheet('inviteSheet');
   save();
   renderGroups();
   renderTasks();
   toast(state.lang === 'id' ? `Grup "${g.name}" dihapus` : `Deleted "${g.name}"`);
+}
+
+document.getElementById('deleteGroupBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
+document.getElementById('deleteGroupDirectBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
+document.getElementById('archiveGroupDirectBtn')?.addEventListener('click', () => {
+  const g = getGroup();
+  if (!g) return;
+  g.archived = true;
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  state.activeGroupId = activeGroupsList()[0]?.id || null;
+  activeGroupTaskFilter = 'all';
+  save();
+  renderGroups();
+  renderTasks();
+  toast(state.lang === 'id' ? `Grup "${g.name}" diarsipkan` : `Archived "${g.name}"`);
 });
 
 document.getElementById('fairSpinAllBtn').addEventListener('click', () => {

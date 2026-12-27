@@ -587,6 +587,7 @@ let selfieStream = null;
 let activeGroupTaskFilter = 'all';
 let lastTapTime = 0;
 let pendingPlanTasks = [];
+let expandedTaskIds = new Set();
 let editingPostId = null;
 let editingPostPrivacy = 'public';
 let viewingStoryUserId = null;
@@ -656,6 +657,35 @@ function guessWeight(title) {
   return { level: 'light', pts: 1, label: state.lang === 'id' ? 'Ringan · 1' : 'Light · 1', cls: 'w-light' };
 }
 
+/* Smart Sub-step Generator (turns a chapter/bab into actionable sub-bab roadmap!) */
+function draftSubtasks(title, level = 'med') {
+  const s = title.toLowerCase();
+  const isId = state.lang === 'id';
+  if (/wawancara|interview|riset|research|survey/.test(s)) {
+    return isId
+      ? ['Susun daftar pertanyaan', 'Kumpulkan responden', 'Rangkum temuan utama']
+      : ['Draft interview questions', 'Talk to participants', 'Summarize key insights'];
+  }
+  if (/slide|deck|presentasi/.test(s)) {
+    return isId
+      ? ['Buat kerangka alur slide', 'Isi poin & visual utama', 'Rapikan font & cek typo']
+      : ['Outline slide flow', 'Drop key points & visuals', 'Polish layout & typos'];
+  }
+  if (/prototype|build|coding|implement|desain|design/.test(s)) {
+    return isId
+      ? ['Sketsa alur / wireframe', 'Kerjakan fitur inti', 'Tes di HP & rapikan bug']
+      : ['Sketch core flow', 'Build main part', 'Test & fix rough edges'];
+  }
+  if (level === 'heavy') {
+    return isId
+      ? ['Kumpulkan referensi & data', 'Tulis draf inti bab ini', 'Review bareng sebelum final']
+      : ['Gather references & data', 'Draft core section', 'Quick team review'];
+  }
+  return isId
+    ? ['Siapkan bahan yang dibutuhkan', 'Kerjakan poin utama', 'Cek akhir & tandai beres']
+    : ['Gather what you need', 'Complete main part', 'Final check before wrap'];
+}
+
 function parseBriefToTasks(rawText) {
   const lines = rawText
     .split(/\r?\n|(?:\s*[•–]\s+)/)
@@ -675,7 +705,13 @@ function parseBriefToTasks(rawText) {
         : w.level === 'med'
           ? (state.lang === 'id' ? 'Rapikan alur & visual sesuai hasil bagian utama.' : 'Draft structure & visuals aligned with core sections.')
           : (state.lang === 'id' ? 'Cek format akhir, link, dan kesiapan kumpul.' : 'Double-check formatting, links & submission readiness.');
-      unique.push({ title: clean, pts: w.pts, level: w.level, note });
+      unique.push({
+        title: clean,
+        pts: w.pts,
+        level: w.level,
+        note,
+        subtasks: draftSubtasks(clean, w.level).map((st, idx) => ({ id: `st_${Date.now()}_${idx}`, title: st, done: false })),
+      });
     }
   });
   return unique.slice(0, 8);
@@ -1271,23 +1307,39 @@ function renderGroups() {
     ? visibleTasks
     .map((task) => {
       const owner = task.ownerId ? getMember(task.ownerId).name : t('unassigned');
+      const subs = task.subtasks || [];
+      const subDone = subs.filter((s) => s.done).length;
+      const isExp = expandedTaskIds.has(task.id);
+      const subHtml = isExp
+        ? `<div class="subtask-box">
+             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div>`).join('')}
+             <form class="subtask-add-row" data-add-sub-form="${task.id}">
+               <input type="text" placeholder="${state.lang === 'id' ? '+ Tambah sub-bab...' : '+ Add sub-step...'}" required />
+               <button type="submit">+</button>
+             </form>
+           </div>`
+        : '';
       return `
-        <div class="t-row">
-          <div>
-            <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''}</div>
-            ${task.note ? `<div class="plan-desc" style="margin-top:2px">${esc(task.note)}</div>` : ''}
-            <div class="t-meta">
-              <span>${esc(owner)}</span>
-              ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
-              <a class="cal-link" href="${gcalUrl(`${g.name}: ${task.title}`, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
-              <button class="cal-link" data-ics-gtask="${task.id}" type="button">.ics</button>
-              ${task.ownerId && task.ownerId !== state.userId && task.status !== 'done' ? `<button class="cal-link" style="color:var(--accent)" data-nudge-gtask="${task.id}" type="button">${t('nudgeBtn')}</button>` : ''}
+        <div class="t-row" style="flex-direction:column;align-items:stretch">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px">
+            <div style="flex:1;min-width:0">
+              <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''}</div>
+              ${task.note ? `<div class="plan-desc" style="margin-top:2px">${esc(task.note)}</div>` : ''}
+              <div class="t-meta">
+                <span>${esc(owner)}</span>
+                ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
+                <button class="subtask-toggle" data-expand-task="${task.id}" type="button">${subs.length ? `${subDone}/${subs.length} ` : ''}${state.lang === 'id' ? 'Roadmap' : 'Steps'} ${isExp ? '▴' : '▾'}</button>
+                <a class="cal-link" href="${gcalUrl(`${g.name}: ${task.title}`, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
+                <button class="cal-link" data-ics-gtask="${task.id}" type="button">.ics</button>
+                ${task.ownerId && task.ownerId !== state.userId && task.status !== 'done' ? `<button class="cal-link" style="color:var(--accent);font-weight:700" data-nudge-gtask="${task.id}" type="button">${t('nudgeBtn')}</button>` : ''}
+              </div>
+            </div>
+            <div class="t-right">
+              <button class="st-pill ${ST_CLS[task.status]}" data-cycle-gtask="${task.id}" type="button">${t(ST_KEY[task.status])}</button>
+              <button class="mini-icon-del" data-del-gtask="${task.id}" type="button" aria-label="Delete task">×</button>
             </div>
           </div>
-          <div class="t-right">
-            <button class="st-pill ${ST_CLS[task.status]}" data-cycle-gtask="${task.id}" type="button">${t(ST_KEY[task.status])}</button>
-            <button class="mini-icon-del" data-del-gtask="${task.id}" type="button" aria-label="Delete task">×</button>
-          </div>
+          ${subHtml}
         </div>`;
     })
     .join('')
@@ -1913,14 +1965,50 @@ document.addEventListener('click', (e) => {
     const task = g.tasks.find((x) => x.id === ndg.dataset.nudgeGtask);
     const owner = task?.ownerId ? getMember(task.ownerId) : null;
     if (owner) {
+      const me = getMe();
+      const msg = `reminded you to work on "${task.title}" (${g.course}).`;
+      if (window.paktFirebase?.sendNotif) {
+        window.paktFirebase.sendNotif(owner.id, {
+          type: 'reminder',
+          fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+          fromName: me?.name || 'Teammate',
+          text: msg,
+        });
+      }
       state.notifications.unshift({
         id: `n_${Date.now()}`,
-        text: `Piko nudged ${owner.name} on "${task.title}" (${g.course}).`,
+        type: 'follow',
+        fromName: 'You',
+        text: `reminded ${owner.name} on "${task.title}".`,
         time: state.lang === 'id' ? 'Baru saja' : 'Now',
       });
       save();
       renderHeader();
       toast(`${t('nudgeSent')} → ${owner.name}`);
+    }
+    return;
+  }
+
+  const expBtn = e.target.closest('[data-expand-task]');
+  if (expBtn) {
+    const tid = expBtn.dataset.expandTask;
+    if (expandedTaskIds.has(tid)) expandedTaskIds.delete(tid);
+    else expandedTaskIds.add(tid);
+    return renderGroups();
+  }
+
+  const togSub = e.target.closest('[data-toggle-sub]');
+  if (togSub) {
+    const [tid, sid] = togSub.dataset.toggleSub.split('::');
+    const g = getGroup();
+    const task = g?.tasks.find((x) => x.id === tid);
+    const sub = task?.subtasks?.find((s) => s.id === sid);
+    if (sub) {
+      sub.done = !sub.done;
+      if (task.subtasks.length && task.subtasks.every((s) => s.done)) task.status = 'done';
+      if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+      save();
+      renderGroups();
     }
     return;
   }
@@ -2068,6 +2156,7 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
       title: tk.title,
       note: tk.note,
       pts: tk.pts,
+      subtasks: tk.subtasks || [],
       ownerId: null,
       status: 'todo',
       due: `${g.due}T18:00`,
@@ -2524,6 +2613,7 @@ function openNotifSheet() {
     follow: { cls: 'nb-follow', sym: '+' },
     follow_accepted: { cls: 'nb-repost', sym: '✓' },
     follow_request: { cls: 'nb-req', sym: '?' },
+    reminder: { cls: 'nb-like', sym: '!' },
   };
   body.innerHTML = state.notifications
     .map((n) => {
@@ -2621,6 +2711,25 @@ document.getElementById('newGroupForm').addEventListener('submit', (e) => {
   renderAll();
   switchTab('groups');
   toast(t('groupCreated'));
+});
+
+document.addEventListener('submit', (e) => {
+  const form = e.target.closest('[data-add-sub-form]');
+  if (!form) return;
+  e.preventDefault();
+  const tid = form.dataset.addSubForm;
+  const inp = form.querySelector('input');
+  const title = inp?.value.trim();
+  if (!title) return;
+  const g = getGroup();
+  const task = g?.tasks.find((x) => x.id === tid);
+  if (task) {
+    if (!task.subtasks) task.subtasks = [];
+    task.subtasks.push({ id: `st_${Date.now()}`, title, done: false });
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+    save();
+    renderGroups();
+  }
 });
 
 document.getElementById('addGroupTaskForm').addEventListener('submit', (e) => {

@@ -1684,11 +1684,11 @@ function renderYou() {
 }
 
 let activeDetailPostId = null;
+let pdCarouselIds = [];
 
-function openPostDetail(postId) {
-  const post = state.posts.find((p) => p.id === postId);
+function renderPostDetailBody(post) {
   if (!post) return;
-  activeDetailPostId = postId;
+  activeDetailPostId = post.id;
   const myUid = window.paktFirebase?.auth?.currentUser?.uid;
   const isMine = post.authorId === state.userId || (myUid && post.authorId === myUid);
 
@@ -1698,51 +1698,51 @@ function openPostDetail(postId) {
     if (myUid && !post.viewedBy.includes(myUid)) post.viewedBy.push(myUid);
   }
 
-  const titleEl = document.getElementById('pdSheetTitle');
-  if (titleEl) titleEl.textContent = state.lang === 'id' ? 'Preview & Analitik' : 'Post insights';
-
-  const mediaWrap = document.getElementById('pdMediaWrap');
-  if (mediaWrap) {
-    mediaWrap.innerHTML = post.imageData
-      ? `<img class="pd-preview-img" src="${post.imageData}" alt="" />`
-      : `<div class="pd-quote-card">${esc(post.caption || post.taskTitle || '')}</div>`;
+  const author = isMine ? getMe() : getMember(post.authorId);
+  const bgEl = document.getElementById('pdAmbientBg');
+  if (bgEl) {
+    bgEl.style.backgroundImage = post.imageData ? `url("${post.imageData}")` : 'none';
   }
+  const avEl = document.getElementById('pdAuthorAvatar');
+  if (avEl) avEl.innerHTML = avatarWithWorkload(author);
+  const nmEl = document.getElementById('pdAuthorName');
+  if (nmEl) nmEl.textContent = author.handle || author.name || 'You';
+  const tmEl = document.getElementById('pdAuthorTime');
+  if (tmEl) tmEl.textContent = post.timeLabel || post.month || 'Now';
+
+  const moreBtn = document.getElementById('pdMoreBtn');
+  if (moreBtn) moreBtn.style.display = isMine ? '' : 'none';
+
   const capEl = document.getElementById('pdCaption');
-  if (capEl) capEl.textContent = post.imageData ? (post.caption || '') : '';
-  const metaEl = document.getElementById('pdSubMeta');
-  if (metaEl) {
-    const bits = [post.taskTitle, post.song ? `♪ ${post.song.title}` : '', post.timeLabel || post.month].filter(Boolean);
-    metaEl.textContent = bits.join(' · ');
+  if (capEl) {
+    capEl.textContent = post.caption || (isMine ? (state.lang === 'id' ? 'Tambah caption...' : 'Add a caption...') : '');
+    capEl.style.opacity = post.caption ? '1' : '0.5';
+  }
+
+  const pillsEl = document.getElementById('pdPillsRow');
+  if (pillsEl) {
+    const pills = [];
+    if (post.song?.title) {
+      const art = post.song.artwork ? `<img src="${post.song.artwork}" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover" />` : '';
+      pills.push(`<span class="pd-dark-pill">${art}${esc(post.song.artist ? `${post.song.artist} - ${post.song.title}` : post.song.title)} <span style="width:10px;height:10px;border-radius:50%;background:#1DB954;display:inline-block"></span></span>`);
+    }
+    if (post.taskTitle) {
+      pills.push(`<span class="pd-dark-pill">▸ ${esc(post.taskTitle)}</span>`);
+    }
+    pillsEl.innerHTML = pills.join('');
   }
 
   const viewers = Array.isArray(post.viewedBy) ? Array.from(new Set(post.viewedBy)) : [];
   const comments = Array.isArray(post.comments) ? post.comments : [];
-  const viewsEl = document.getElementById('pdViewsNum');
-  const likesEl = document.getElementById('pdLikesNum');
-  const commsEl = document.getElementById('pdCommentsNum');
-  const repsEl = document.getElementById('pdRepostsNum');
-  if (viewsEl) viewsEl.textContent = String(viewers.length);
-  if (likesEl) likesEl.textContent = String(post.likes || 0);
-  if (commsEl) commsEl.textContent = String(comments.length);
-  if (repsEl) repsEl.textContent = String(post.reposts || 0);
-
-  const lViews = document.getElementById('pdViewsLbl');
-  const lLikes = document.getElementById('pdLikesLbl');
-  const lComms = document.getElementById('pdCommentsLbl');
-  const lReps = document.getElementById('pdRepostsLbl');
-  if (lViews) lViews.textContent = state.lang === 'id' ? 'Dilihat' : 'Views';
-  if (lLikes) lLikes.textContent = state.lang === 'id' ? 'Suka' : 'Likes';
-  if (lComms) lComms.textContent = state.lang === 'id' ? 'Komen' : 'Comments';
-  if (lReps) lReps.textContent = state.lang === 'id' ? 'Repost' : 'Reposts';
-
-  const ownerAct = document.getElementById('pdOwnerActions');
-  if (ownerAct) ownerAct.style.display = isMine ? 'grid' : 'none';
 
   const vLbl = document.getElementById('pdViewersLabel');
   const vCnt = document.getElementById('pdViewersCount');
-  const vList = document.getElementById('pdViewersList');
-  if (vLbl) vLbl.textContent = state.lang === 'id' ? 'Dilihat oleh' : 'Viewed by';
+  const mini = document.getElementById('pdMiniStats');
+  if (vLbl) vLbl.textContent = state.lang === 'id' ? 'Penonton' : 'Viewers';
   if (vCnt) vCnt.textContent = String(viewers.length);
+  if (mini) mini.textContent = `${post.likes || 0} ${state.lang === 'id' ? 'suka' : 'likes'} · ${post.reposts || 0} repost`;
+
+  const vList = document.getElementById('pdViewersList');
   if (vList) {
     vList.innerHTML = viewers.length
       ? viewers.map((vid) => {
@@ -1756,43 +1756,111 @@ function openPostDetail(postId) {
             <span class="meta">›</span>
           </div>`;
         }).join('')
-      : `<p class="meta" style="padding:6px 0">${state.lang === 'id' ? 'Belum ada yang membuka story/postingan ini.' : 'No views yet.'}</p>`;
+      : `<div class="pd-empty-note">${state.lang === 'id' ? 'Belum ada penonton.' : 'No viewers yet.'}</div>`;
   }
 
   const cLbl = document.getElementById('pdCommentsLabel');
-  if (cLbl) cLbl.textContent = state.lang === 'id' ? 'Komentar & Balasan' : 'Comments & replies';
+  const cCnt = document.getElementById('pdCommentsCount');
+  if (cLbl) cLbl.textContent = state.lang === 'id' ? 'Komentar' : 'Comments';
+  if (cCnt) cCnt.textContent = String(comments.length);
+
   const cList = document.getElementById('pdCommentsList');
   if (cList) {
     cList.innerHTML = comments.length
       ? comments.map((c) => {
           const isMyC = c.authorUid && myUid ? c.authorUid === myUid : c.authorId === state.userId;
-          const author = isMyC
+          const ca = isMyC
             ? getMe()
             : (state.members.find((m) => m.id === c.authorUid) || { name: c.authorName || 'Friend', handle: c.authorName ? `@${String(c.authorName).toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@friend', avatar: { style: 'adventurer', seed: c.authorName || 'pakt', bg: '#EFECE4' } });
-          const replyHandle = author.handle || `@${String(author.name || 'friend').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
+          const replyHandle = ca.handle || `@${String(ca.name || 'friend').toLowerCase().replace(/[^a-z0-9]/g, '')}`;
           return `<div class="comment-row">
-            <div class="av-sm">${avatarWithWorkload(author)}</div>
+            <div class="av-sm">${avatarWithWorkload(ca)}</div>
             <div style="flex:1;min-width:0">
-              <div class="entry-name">${esc(author.name)} <span class="entry-meta">· ${esc(c.time)}</span></div>
+              <div class="entry-name">${esc(ca.name)} <span class="entry-meta">· ${esc(c.time)}</span></div>
               <div class="comment-text">${esc(c.text)}</div>
               <button class="comment-reply-btn" data-reply-handle="${esc(replyHandle)}" type="button">${state.lang === 'id' ? 'Balas' : 'Reply'}</button>
             </div>
           </div>`;
         }).join('')
-      : `<p class="meta" style="padding:6px 0">${t('noComments')}</p>`;
+      : `<div class="pd-empty-note">${t('noComments')}</div>`;
   }
 
   const cIn = document.getElementById('pdCommentInput');
-  if (cIn) cIn.placeholder = state.lang === 'id' ? 'Tulis komentar atau balasan...' : 'Write a comment or reply...';
-
-  document.getElementById('postDetailSheet')?.classList.add('open');
+  if (cIn) cIn.placeholder = state.lang === 'id' ? 'Tambah komentar...' : 'Add a comment...';
 }
 
-document.getElementById('pdEditPostBtn')?.addEventListener('click', () => {
+function openPostDetail(postId) {
+  const post = state.posts.find((p) => p.id === postId);
+  if (!post) return;
+  const authorId = post.authorId;
+  const pool = state.posts.filter((p) => p.authorId === authorId && (p.visibility !== 'private' || authorId === state.userId));
+  const list = pool.length ? pool : [post];
+  pdCarouselIds = list.map((p) => p.id);
+
+  const carousel = document.getElementById('pdCarousel');
+  if (carousel) {
+    carousel.innerHTML = list.map((p) =>
+      `<div class="pd-slide ${p.id === postId ? 'active' : ''}" data-pd-slide="${p.id}">
+        ${p.imageData ? `<img src="${p.imageData}" alt="" />` : `<div class="pd-slide-quote">${esc(p.caption || p.taskTitle || '')}</div>`}
+      </div>`
+    ).join('');
+  }
+
+  renderPostDetailBody(post);
+  const sheet = document.getElementById('postDetailSheet');
+  if (sheet) sheet.classList.add('open');
+
+  requestAnimationFrame(() => {
+    const targetSlide = carousel?.querySelector(`[data-pd-slide="${postId}"]`);
+    if (targetSlide) targetSlide.scrollIntoView({ inline: 'center', block: 'nearest' });
+  });
+}
+
+document.getElementById('pdCarousel')?.addEventListener('click', (e) => {
+  const sl = e.target.closest('[data-pd-slide]');
+  if (!sl) return;
+  const pid = sl.dataset.pdSlide;
+  const post = state.posts.find((p) => p.id === pid);
+  if (!post) return;
+  document.querySelectorAll('#pdCarousel .pd-slide').forEach((el) => el.classList.toggle('active', el.dataset.pdSlide === pid));
+  sl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+  renderPostDetailBody(post);
+});
+
+let pdScrollTimer = null;
+document.getElementById('pdCarousel')?.addEventListener('scroll', () => {
+  clearTimeout(pdScrollTimer);
+  pdScrollTimer = setTimeout(() => {
+    const carousel = document.getElementById('pdCarousel');
+    if (!carousel) return;
+    const center = carousel.scrollLeft + carousel.clientWidth / 2;
+    let best = null;
+    let bestDist = Infinity;
+    carousel.querySelectorAll('.pd-slide').forEach((el) => {
+      const mid = el.offsetLeft + el.clientWidth / 2;
+      const dist = Math.abs(mid - center);
+      if (dist < bestDist) { bestDist = dist; best = el; }
+    });
+    if (best && best.dataset.pdSlide !== activeDetailPostId) {
+      const pid = best.dataset.pdSlide;
+      const post = state.posts.find((p) => p.id === pid);
+      if (post) {
+        carousel.querySelectorAll('.pd-slide').forEach((el) => el.classList.toggle('active', el === best));
+        renderPostDetailBody(post);
+      }
+    }
+  }, 120);
+});
+
+document.getElementById('pdSharePostBtn')?.addEventListener('click', () => {
+  const post = state.posts.find((p) => p.id === activeDetailPostId);
+  if (post && typeof sharePostAsBeRealCard === 'function') sharePostAsBeRealCard(post);
+});
+
+document.getElementById('pdMoreBtn')?.addEventListener('click', () => {
   if (!activeDetailPostId) return;
   const post = state.posts.find((x) => x.id === activeDetailPostId);
   if (!post) return;
-  closeSheet('postDetailSheet');
   editingPostId = post.id;
   editingPostPrivacy = post.visibility || 'public';
   document.getElementById('editCaptionInput').value = post.caption || '';
@@ -1801,21 +1869,6 @@ document.getElementById('pdEditPostBtn')?.addEventListener('click', () => {
     b.classList.toggle('active', b.dataset.editPrivacy === editingPostPrivacy);
   });
   document.getElementById('editPostSheet')?.classList.add('open');
-});
-
-document.getElementById('pdDeletePostBtn')?.addEventListener('click', () => {
-  if (!activeDetailPostId) return;
-  const post = state.posts.find((p) => p.id === activeDetailPostId);
-  if (!post) return;
-  const msg = state.lang === 'id' ? 'Hapus postingan ini?' : 'Delete this post?';
-  if (!window.confirm(msg)) return;
-  state.posts = state.posts.filter((p) => p.id !== activeDetailPostId);
-  if (window.paktFirebase?.deleteSharedPost) window.paktFirebase.deleteSharedPost(activeDetailPostId);
-  closeSheet('postDetailSheet');
-  save();
-  renderFeed();
-  renderYou();
-  toast(state.lang === 'id' ? 'Postingan dihapus' : 'Post deleted');
 });
 
 document.getElementById('pdCommentForm')?.addEventListener('submit', (e) => {
@@ -1841,7 +1894,7 @@ document.getElementById('pdCommentForm')?.addEventListener('submit', (e) => {
   }
   inp.value = '';
   save();
-  openPostDetail(post.id);
+  renderPostDetailBody(post);
   renderFeed();
 });
 

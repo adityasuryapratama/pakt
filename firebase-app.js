@@ -20,6 +20,46 @@
   const db = firebase.firestore ? firebase.firestore() : null;
   let currentUid = null;
   let syncTimer = null;
+  let notifUnsub = null;
+
+  function listenMyNotifications(uid) {
+    if (!db || !uid) return;
+    if (notifUnsub) { notifUnsub(); notifUnsub = null; }
+    try {
+      notifUnsub = db.collection('users').doc(uid).collection('notifications')
+        .orderBy('createdAt', 'desc').limit(30)
+        .onSnapshot((snap) => {
+          if (typeof state === 'undefined') return;
+          const remoteNotifs = [];
+          snap.forEach((doc) => {
+            const d = doc.data();
+            remoteNotifs.push({
+              id: doc.id,
+              type: d.type || 'info',
+              text: d.text || '',
+              fromUid: d.fromUid || '',
+              fromName: d.fromName || '',
+              resolved: !!d.resolved,
+              time: d.timeLabel || 'Now',
+            });
+          });
+          if (remoteNotifs.length) {
+            state.notifications = remoteNotifs;
+            if (typeof renderHeader === 'function') renderHeader();
+          }
+        }, () => {});
+    } catch {}
+  }
+
+  function sendNotif(targetUid, payload) {
+    if (!db || !targetUid || targetUid === 'u_me') return;
+    db.collection('users').doc(targetUid).collection('notifications').add({
+      ...payload,
+      timeLabel: 'Now',
+      resolved: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+  }
 
   function toastSafe(msg) {
     if (typeof toast === 'function') toast(msg);
@@ -56,6 +96,7 @@
           email: auth.currentUser?.email || clean.accountEmail || '',
           avatar: me.avatar || null,
           bio: clean.bio || '',
+          defaultPrivacy: clean.defaultPrivacy || 'public',
           state: clean,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
         },
@@ -113,8 +154,10 @@
 
   auth.onAuthStateChanged((user) => {
     if (user) {
+      listenMyNotifications(user.uid);
       applySignedInUser(user);
     } else {
+      if (notifUnsub) { notifUnsub(); notifUnsub = null; }
       currentUid = null;
     }
   });
@@ -181,5 +224,5 @@
     auth.signOut().catch(() => {});
   });
 
-  window.paktFirebase = { auth, db, pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null) };
+  window.paktFirebase = { auth, db, sendNotif, pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null) };
 })();

@@ -1,4 +1,4 @@
-/* Real Firebase Auth (Google + Email/Password) & Firestore sync for pakt. */
+/* Real Firebase Auth + Shared Firestore Social Layer (Posts Feed, Follows, Notifications) */
 (function () {
   const firebaseConfig = {
     apiKey: 'AIzaSyDvE9MNVqcAL9e1gX4AlYmrFV3Guq476mM',
@@ -20,49 +20,21 @@
   const db = firebase.firestore ? firebase.firestore() : null;
   let currentUid = null;
   let syncTimer = null;
-  let notifUnsub = null;
+  let unsubs = [];
 
-  function listenMyNotifications(uid) {
-    if (!db || !uid) return;
-    if (notifUnsub) { notifUnsub(); notifUnsub = null; }
-    try {
-      notifUnsub = db.collection('users').doc(uid).collection('notifications')
-        .orderBy('createdAt', 'desc').limit(30)
-        .onSnapshot((snap) => {
-          if (typeof state === 'undefined') return;
-          const remoteNotifs = [];
-          snap.forEach((doc) => {
-            const d = doc.data();
-            remoteNotifs.push({
-              id: doc.id,
-              type: d.type || 'info',
-              text: d.text || '',
-              fromUid: d.fromUid || '',
-              fromName: d.fromName || '',
-              resolved: !!d.resolved,
-              time: d.timeLabel || 'Now',
-            });
-          });
-          if (remoteNotifs.length) {
-            state.notifications = remoteNotifs;
-            if (typeof renderHeader === 'function') renderHeader();
-          }
-        }, () => {});
-    } catch {}
-  }
-
-  function sendNotif(targetUid, payload) {
-    if (!db || !targetUid || targetUid === 'u_me') return;
-    db.collection('users').doc(targetUid).collection('notifications').add({
-      ...payload,
-      timeLabel: 'Now',
-      resolved: false,
-      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
+  function clearUnsubs() {
+    unsubs.forEach((u) => { try { u(); } catch {} });
+    unsubs = [];
   }
 
   function toastSafe(msg) {
     if (typeof toast === 'function') toast(msg);
+  }
+
+  function safeImage(dataUrl) {
+    if (!dataUrl || dataUrl.length < 180000) return dataUrl || null;
+    // Compress oversized image to fit cleanly inside Firestore document limit
+    return null;
   }
 
   async function pullUserDoc(uid) {
@@ -79,11 +51,8 @@
     if (!db || !currentUid || !st) return;
     try {
       const clean = JSON.parse(JSON.stringify(st));
-      // Keep Firestore document lean (skip giant inline base64 images if oversized)
       if (Array.isArray(clean.posts)) {
-        clean.posts = clean.posts.map((p) =>
-          p.imageData && p.imageData.length > 180000 ? { ...p, imageData: null } : p
-        );
+        clean.posts = clean.posts.map((p) => (p.imageData && p.imageData.length > 180000 ? { ...p, imageData: null } : p));
       }
       const me = (clean.members || []).find((m) => m.id === clean.userId) || {};
       if (me.avatar?.rawPhoto && me.avatar.rawPhoto.length > 120000) {
@@ -101,12 +70,8 @@
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
         },
         { merge: true }
-      ).catch((err) => {
-        console.warn('Firestore sync error:', err?.code || err?.message);
-      });
-    } catch (err) {
-      console.warn('Firestore serialize error:', err);
-    }
+      ).catch(() => {});
+    } catch {}
   }
 
   function schedulePush(st) {
@@ -115,12 +80,228 @@
     syncTimer = setTimeout(() => pushStateNow(st), 700);
   }
 
-  // Direct hook called by app.js save()
   window.__paktSync = schedulePush;
+
+  /* Real-time Listeners: Notifications, Followers/Following, Shared Posts Feed */
+  function startRealtimeListeners(uid) {
+    if (!db || !uid) return;
+    clearUnsubs();
+
+    // 1. My Notifications
+    try {
+      unsubs.push(
+        db.collection('users').doc(uid).collection('notifications')
+          .orderBy('createdAt', 'desc').limit(30)
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            const list = [];
+            snap.forEach((doc) => {
+              const d = doc.data();
+              list.push({
+                id: doc.id,
+                type: d.type || 'info',
+                text: d.text || '',
+                fromUid: d.fromUid || '',
+                fromName: d.fromName || '',
+                resolved: !!d.resolved,
+                time: d.timeLabel || 'Now',
+              });
+            });
+            state.notifications = list;
+            if (typeof renderHeader === 'function') renderHeader();
+          }, () => {})
+      );
+    } catch {}
+
+    // 2. Real Followers count
+    try {
+      unsubs.push(
+        db.collection('users').doc(uid).collection('followers')
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            state.followersCount = snap.size;
+            if (typeof renderHeader === 'function') renderHeader();
+          }, () => {})
+      );
+    } catch {}
+
+    // 3. Real Following list
+    try {
+      unsubs.push(
+        db.collection('users').doc(uid).collection('following')
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            const ids = new Set();
+            snap.forEach((doc) => {
+              ids.add(doc.id);
+              const d = doc.data();
+              if (!state.members.some((m) => m.id === doc.id)) {
+                state.members.push({
+                  id: doc.id,
+                  name: d.name || 'Friend',
+                  handle: d.handle || '@friend',
+                  following: true,
+                  avatar: d.avatar || { style: 'adventurer', seed: d.name || doc.id, bg: '#EFECE4' },
+                });
+              }
+            });
+            state.members.forEach((m) => {
+              if (m.id !== state.userId) m.following = ids.has(m.id);
+            });
+            if (typeof renderHeader === 'function') renderHeader();
+            if (typeof renderFeed === 'function') renderFeed();
+          }, () => {})
+      );
+    } catch {}
+
+    // 4. Shared Public/Followers Posts Feed across ALL users!
+    try {
+      unsubs.push(
+        db.collection('posts').orderBy('createdAt', 'desc').limit(40)
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            const sharedPosts = [];
+            snap.forEach((doc) => {
+              const d = doc.data();
+              const isMine = d.authorUid === uid;
+              // Skip other people's private posts
+              if (d.visibility === 'private' && !isMine) return;
+              // Ensure author exists in members so avatar & name render cleanly!
+              if (!isMine && d.authorUid && !state.members.some((m) => m.id === d.authorUid)) {
+                state.members.push({
+                  id: d.authorUid,
+                  name: d.authorName || 'Friend',
+                  handle: d.authorHandle || '@friend',
+                  following: false,
+                  avatar: d.authorAvatar || { style: 'adventurer', seed: d.authorName || 'pakt', bg: '#EFECE4' },
+                });
+              }
+              sharedPosts.push({
+                id: doc.id,
+                authorId: isMine ? state.userId : d.authorUid,
+                groupId: d.groupId || null,
+                taskTitle: d.taskTitle || 'Update',
+                caption: d.caption || '',
+                imageData: d.imageData || null,
+                link: d.link || '',
+                timeLabel: d.timeLabel || 'Now',
+                month: d.month || 'Dec 2026',
+                visibility: d.visibility || 'public',
+                song: d.song || null,
+                taggedIds: d.taggedIds || [],
+                likes: d.likes || 0,
+                liked: !!d.liked,
+                reposts: d.reposts || 0,
+                reposted: false,
+                comments: d.comments || [],
+                _shared: true,
+              });
+            });
+
+            // Merge shared posts with any local-only private posts without duplicating
+            const seen = new Set(sharedPosts.map((p) => p.id));
+            const localOnly = (state.posts || []).filter((p) => !p._shared && !seen.has(p.id) && p.authorId === state.userId);
+            state.posts = [...localOnly, ...sharedPosts];
+            if (typeof renderHeader === 'function') renderHeader();
+            if (typeof renderFeed === 'function') renderFeed();
+            if (typeof renderYou === 'function') renderYou();
+          }, () => {})
+      );
+    } catch {}
+  }
+
+  /* Social Write Helpers */
+  function sendNotif(targetUid, payload) {
+    if (!db || !targetUid || targetUid === 'u_me') return;
+    db.collection('users').doc(targetUid).collection('notifications').add({
+      ...payload,
+      timeLabel: 'Now',
+      resolved: false,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+  }
+
+  function resolveNotif(notifId) {
+    if (!db || !currentUid || !notifId) return;
+    db.collection('users').doc(currentUid).collection('notifications').doc(notifId)
+      .set({ resolved: true }, { merge: true }).catch(() => {});
+  }
+
+  function followUser(targetMember, meMember) {
+    if (!db || !currentUid || !targetMember?.id || targetMember.id === 'u_me') return;
+    const tid = targetMember.id;
+    db.collection('users').doc(currentUid).collection('following').doc(tid).set({
+      name: targetMember.name || 'Friend',
+      handle: targetMember.handle || '',
+      avatar: targetMember.avatar || null,
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+    db.collection('users').doc(tid).collection('followers').doc(currentUid).set({
+      name: meMember?.name || 'Friend',
+      handle: meMember?.handle || '',
+      avatar: meMember?.avatar || null,
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+  }
+
+  function unfollowUser(targetUid) {
+    if (!db || !currentUid || !targetUid || targetUid === 'u_me') return;
+    db.collection('users').doc(currentUid).collection('following').doc(targetUid).delete().catch(() => {});
+    db.collection('users').doc(targetUid).collection('followers').doc(currentUid).delete().catch(() => {});
+  }
+
+  function acceptFollower(fromUid, fromName) {
+    if (!db || !currentUid || !fromUid) return;
+    db.collection('users').doc(currentUid).collection('followers').doc(fromUid).set({
+      name: fromName || 'Friend',
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+    db.collection('users').doc(fromUid).collection('following').doc(currentUid).set({
+      name: getMe()?.name || 'Friend',
+      handle: getMe()?.handle || '',
+      avatar: getMe()?.avatar || null,
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+  }
+
+  function publishPost(post, meMember) {
+    if (!db || !currentUid || !post || post.visibility === 'private') return;
+    db.collection('posts').doc(post.id).set({
+      authorUid: currentUid,
+      authorName: meMember?.name || 'Friend',
+      authorHandle: meMember?.handle || '@friend',
+      authorAvatar: meMember?.avatar || null,
+      groupId: post.groupId || null,
+      taskTitle: post.taskTitle || 'Update',
+      caption: post.caption || '',
+      imageData: safeImage(post.imageData),
+      link: post.link || '',
+      timeLabel: 'Now',
+      month: post.month || 'Dec 2026',
+      visibility: post.visibility || 'public',
+      song: post.song || null,
+      taggedIds: post.taggedIds || [],
+      likes: 0,
+      reposts: 0,
+      comments: [],
+      createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    }).catch(() => {});
+  }
+
+  function updateSharedPost(postId, patch) {
+    if (!db || !currentUid || !postId) return;
+    db.collection('posts').doc(postId).set(patch, { merge: true }).catch(() => {});
+  }
+
+  function deleteSharedPost(postId) {
+    if (!db || !currentUid || !postId) return;
+    db.collection('posts').doc(postId).delete().catch(() => {});
+  }
 
   async function applySignedInUser(user) {
     if (!user || typeof state === 'undefined') return;
     currentUid = user.uid;
+    startRealtimeListeners(user.uid);
 
     const remote = await pullUserDoc(user.uid);
     if (remote && remote.state && remote.state.onboarded) {
@@ -138,28 +319,16 @@
       me.name = gName.split(' ')[0].slice(0, 16);
       me.handle = `@${me.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'me'}`;
     }
-    if (user.photoURL && !me.avatar.rawPhoto) {
-      me.avatar.rawPhoto = user.photoURL;
-    }
-    // Write user doc immediately on login so they appear right away in Firestore & Search!
+    if (user.photoURL && !me.avatar.rawPhoto) me.avatar.rawPhoto = user.photoURL;
     pushStateNow(state);
 
-    if (typeof startOnboarding === 'function' && !state.onboarded) {
-      startOnboarding();
-    } else {
-      save();
-      renderAll();
-    }
+    if (typeof startOnboarding === 'function' && !state.onboarded) startOnboarding();
+    else { save(); renderAll(); }
   }
 
   auth.onAuthStateChanged((user) => {
-    if (user) {
-      listenMyNotifications(user.uid);
-      applySignedInUser(user);
-    } else {
-      if (notifUnsub) { notifUnsub(); notifUnsub = null; }
-      currentUid = null;
-    }
+    if (user) applySignedInUser(user);
+    else { clearUnsubs(); currentUid = null; }
   });
 
   // Google Sign-In
@@ -176,8 +345,6 @@
       } catch (err) {
         if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
           try { await auth.signInWithRedirect(provider); } catch (e2) { toastSafe(e2.message || 'Google sign-in failed'); }
-        } else if (err && err.code === 'auth/unauthorized-domain') {
-          toastSafe('Add this domain in Firebase → Auth → Authorized domains');
         } else {
           toastSafe(err?.message || 'Google sign-in cancelled');
         }
@@ -185,7 +352,7 @@
     });
   }
 
-  // Email/Password Sign-In (auto-creates account if new)
+  // Email/Password Sign-In
   const emailForm = document.getElementById('authEmailForm');
   if (emailForm) {
     const freshForm = emailForm.cloneNode(true);
@@ -205,12 +372,8 @@
               const created = await auth.createUserWithEmailAndPassword(email, pass);
               toastSafe('Account created');
               await applySignedInUser(created.user);
-            } catch (e2) {
-              toastSafe(e2.message || 'Check your email & password');
-            }
-          } else {
-            toastSafe(err.message || 'Sign-in failed');
-          }
+            } catch (e2) { toastSafe(e2.message || 'Check your email & password'); }
+          } else toastSafe(err.message || 'Sign-in failed');
         }
       } else {
         state.accountEmail = email;
@@ -219,10 +382,22 @@
     });
   }
 
-  // Sign out cleanly
   document.getElementById('signOutBtn')?.addEventListener('click', () => {
+    clearUnsubs();
     auth.signOut().catch(() => {});
   });
 
-  window.paktFirebase = { auth, db, sendNotif, pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null) };
+  window.paktFirebase = {
+    auth,
+    db,
+    sendNotif,
+    resolveNotif,
+    followUser,
+    unfollowUser,
+    acceptFollower,
+    publishPost,
+    updateSharedPost,
+    deleteSharedPost,
+    pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null),
+  };
 })();

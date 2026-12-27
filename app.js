@@ -1638,10 +1638,70 @@ document.addEventListener('click', (e) => {
     return renderGroups();
   }
 
+  const accReq = e.target.closest('[data-accept-req]');
+  if (accReq) {
+    const n = state.notifications.find((x) => x.id === accReq.dataset.acceptReq);
+    if (n) {
+      n.resolved = true;
+      n.text = `${n.fromName || 'Someone'} is now following you.`;
+      state.followersCount = (state.followersCount || 0) + 1;
+      if (window.paktFirebase?.sendNotif && accReq.dataset.fromUid) {
+        window.paktFirebase.sendNotif(accReq.dataset.fromUid, {
+          type: 'follow_accepted',
+          text: `${getMe().name || 'Someone'} accepted your follow request.`,
+          fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+          fromName: getMe().name || '',
+        });
+      }
+      save();
+      renderHeader();
+      openNotifSheet();
+      toast(state.lang === 'id' ? 'Permintaan diterima' : 'Follow request accepted');
+    }
+    return;
+  }
+
+  const decReq = e.target.closest('[data-decline-req]');
+  if (decReq) {
+    state.notifications = state.notifications.filter((x) => x.id !== decReq.dataset.declineReq);
+    save();
+    renderHeader();
+    openNotifSheet();
+    return;
+  }
+
   const fol = e.target.closest('[data-follow]');
   if (fol) {
     const m = getMember(fol.dataset.follow);
-    m.following = !m.following;
+    const isPrivateAcct = m.privacy === 'private';
+    if (!m.following && !m.requested) {
+      if (isPrivateAcct) {
+        m.requested = true;
+        if (window.paktFirebase?.sendNotif) {
+          window.paktFirebase.sendNotif(m.id, {
+            type: 'follow_request',
+            text: `${getMe().name || 'Someone'} (${getMe().handle || '@me'}) requested to follow you.`,
+            fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+            fromName: getMe().name || '',
+          });
+        }
+        toast(state.lang === 'id' ? `Permintaan follow dikirim ke ${m.name}` : `Requested to follow ${m.name}`);
+      } else {
+        m.following = true;
+        if (window.paktFirebase?.sendNotif) {
+          window.paktFirebase.sendNotif(m.id, {
+            type: 'follow',
+            text: `${getMe().name || 'Someone'} (${getMe().handle || '@me'}) started following you.`,
+            fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+            fromName: getMe().name || '',
+          });
+        }
+        toast(state.lang === 'id' ? `Mengikuti ${m.name}` : `Following ${m.name}`);
+      }
+    } else {
+      m.following = false;
+      m.requested = false;
+    }
     save();
     renderHeader();
     renderFeed();
@@ -2032,6 +2092,7 @@ async function renderUserSearchResults(query = '') {
             id: doc.id,
             name,
             handle: handle || `@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+            privacy: d.defaultPrivacy || d.state?.defaultPrivacy || 'public',
             following: false,
             avatar: d.avatar || d.state?.members?.[0]?.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' },
           });
@@ -2057,7 +2118,7 @@ async function renderUserSearchResults(query = '') {
               <div class="entry-meta">${esc(m.handle)}</div>
             </div>
           </div>
-          <button class="follow-btn ${m.following ? 'on' : ''}" data-follow="${m.id}" type="button">${m.following ? t('followingBtn') : t('follow')}</button>
+          <button class="follow-btn ${m.following || m.requested ? 'on' : ''}" data-follow="${m.id}" type="button">${m.following ? t('followingBtn') : m.requested ? (state.lang === 'id' ? 'Diminta' : 'Requested') : t('follow')}</button>
         </div>`)
         .join('')
     : `<p class="meta" style="padding:12px 4px">${t('noUsersFound')}</p>`;
@@ -2121,12 +2182,33 @@ document.getElementById('exportGroupIcsBtn')?.addEventListener('click', () => {
   const g = getGroup();
   exportIcs(`${g.name} due`, `${g.due}T17:00`, g.course);
 });
-document.getElementById('notifBtn').addEventListener('click', () => {
-  document.getElementById('notifBody').innerHTML = state.notifications
-    .map((n) => `<div class="sheet-item"><div><div style="font-size:0.86rem">${esc(n.text)}</div><div class="entry-meta">${esc(n.time)}</div></div></div>`)
+function openNotifSheet() {
+  const body = document.getElementById('notifBody');
+  if (!state.notifications.length) {
+    body.innerHTML = `<p class="meta" style="padding:10px 0">${state.lang === 'id' ? 'Belum ada notifikasi.' : 'No notifications yet.'}</p>`;
+    return document.getElementById('notifSheet').classList.add('open');
+  }
+  body.innerHTML = state.notifications
+    .map((n) => {
+      const actions = n.type === 'follow_request' && !n.resolved
+        ? `<div class="cam-btns" style="margin-top:8px">
+             <button class="solid-btn" data-accept-req="${n.id}" data-from-uid="${esc(n.fromUid || '')}" type="button">${state.lang === 'id' ? 'Terima' : 'Accept'}</button>
+             <button class="ghost-btn" data-decline-req="${n.id}" type="button">${state.lang === 'id' ? 'Tolak' : 'Decline'}</button>
+           </div>`
+        : '';
+      return `<div class="sheet-item" style="flex-direction:column;align-items:stretch">
+                <div style="display:flex;justify-content:space-between;gap:10px">
+                  <div style="font-size:0.86rem">${esc(n.text)}</div>
+                  <div class="entry-meta" style="white-space:nowrap">${esc(n.time || 'Now')}</div>
+                </div>
+                ${actions}
+              </div>`;
+    })
     .join('');
   document.getElementById('notifSheet').classList.add('open');
-});
+}
+
+document.getElementById('notifBtn').addEventListener('click', openNotifSheet);
 
 document.getElementById('spinGoBtn').addEventListener('click', () => {
   if (spinning) return;

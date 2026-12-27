@@ -3074,3 +3074,148 @@ button:active {
 .pgrid-card {
   cursor: pointer;
 }
+
+/* Clickable stories & authors */
+.story {
+  cursor: pointer;
+}
+
+.entry-author[data-open-profile] {
+  cursor: pointer;
+}
+
+/* Fullscreen Story Viewer */
+.story-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 190;
+  background: #0e0e0d;
+  color: #fff;
+  display: none;
+  flex-direction: column;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 14px 16px calc(22px + env(safe-area-inset-bottom));
+}
+
+.story-viewer.open {
+  display: flex;
+  animation: fade 0.18s ease;
+}
+
+.sv-progress {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+
+.sv-seg {
+  flex: 1;
+  height: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+}
+
+.sv-seg-fill {
+  display: block;
+  height: 100%;
+  width: 0%;
+  background: #fff;
+}
+
+.sv-seg.done .sv-seg-fill { width: 100%; }
+.sv-seg.active .sv-seg-fill {
+  animation: svGrow 5s linear forwards;
+}
+
+@keyframes svGrow {
+  from { width: 0%; }
+  to { width: 100%; }
+}
+
+.sv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.sv-author-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: none;
+  background: transparent;
+  color: #fff;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sv-name {
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.sv-time {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.sv-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.sv-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-radius: 22px;
+  overflow: hidden;
+  background: #1a1a18;
+  position: relative;
+  text-align: center;
+  padding: 20px;
+}
+
+.sv-body img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #0e0e0d;
+}
+
+.sv-caption-bar {
+  position: relative;
+  z-index: 2;
+  margin-top: auto;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: rgba(14, 14, 13, 0.72);
+  backdrop-filter: blur(8px);
+  font-size: 0.9rem;
+}
+
+.sv-foot {
+  margin-top: 12px;
+  display: flex;
+  justify-content: center;
+}
+
+.sv-profile-btn {
+  background: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.22);
+}

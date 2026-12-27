@@ -1105,7 +1105,7 @@ textarea {
   display: none;
   align-items: flex-end;
   justify-content: center;
-  z-index: 60;
+  z-index: 130;
 }
 
 .overlay.open {
@@ -1283,7 +1283,7 @@ textarea {
   opacity: 0;
   pointer-events: none;
   transition: 0.2s ease;
-  z-index: 80;
+  z-index: 160;
   white-space: nowrap;
 }
 

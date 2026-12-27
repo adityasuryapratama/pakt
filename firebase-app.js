@@ -31,10 +31,24 @@
     if (typeof toast === 'function') toast(msg);
   }
 
-  function safeImage(dataUrl) {
-    if (!dataUrl || dataUrl.length < 180000) return dataUrl || null;
-    // Compress oversized image to fit cleanly inside Firestore document limit
-    return null;
+  /* Compress any phone photo cleanly (~40-80KB) so it ALWAYS saves in Firestore & displays in feeds/profiles! */
+  function compressForCloud(dataUrl, maxDim = 640, quality = 0.68) {
+    return new Promise((resolve) => {
+      if (!dataUrl || !dataUrl.startsWith('data:image')) return resolve(dataUrl || null);
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const c = document.createElement('canvas');
+        c.width = w;
+        c.height = h;
+        c.getContext('2d').drawImage(img, 0, 0, w, h);
+        resolve(c.toDataURL('image/jpeg', quality));
+      };
+      img.onerror = () => resolve(null);
+      img.src = dataUrl;
+    });
   }
 
   async function pullUserDoc(uid) {
@@ -304,8 +318,9 @@
     }).catch(() => {});
   }
 
-  function publishPost(post, meMember) {
+  async function publishPost(post, meMember) {
     if (!db || !currentUid || !post || post.visibility === 'private') return;
+    const cloudImg = await compressForCloud(post.imageData, 640, 0.68);
     db.collection('posts').doc(post.id).set({
       authorUid: currentUid,
       authorName: meMember?.name || 'Friend',
@@ -314,7 +329,7 @@
       groupId: post.groupId || null,
       taskTitle: post.taskTitle || 'Update',
       caption: post.caption || '',
-      imageData: safeImage(post.imageData),
+      imageData: cloudImg,
       link: post.link || '',
       timeLabel: 'Now',
       month: post.month || 'Dec 2026',
@@ -326,6 +341,58 @@
       comments: [],
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     }).catch(() => {});
+  }
+
+  function toggleSharedLike(postId, isNowLiked, postAuthorUid, postCaption) {
+    if (!db || !currentUid || !postId) return;
+    db.collection('posts').doc(postId).set({
+      likes: firebase.firestore.FieldValue.increment(isNowLiked ? 1 : -1),
+    }, { merge: true }).catch(() => {});
+    if (isNowLiked && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
+      const me = getMe();
+      const shortCap = (postCaption || '').slice(0, 38);
+      sendNotif(postAuthorUid, {
+        type: 'like',
+        fromUid: currentUid,
+        fromName: me?.name || 'Someone',
+        text: `liked your update${shortCap ? `: "${shortCap}"` : '.'}`,
+      });
+    }
+  }
+
+  function addSharedComment(postId, commentObj, postAuthorUid) {
+    if (!db || !currentUid || !postId || !commentObj) return;
+    db.collection('posts').doc(postId).set({
+      comments: firebase.firestore.FieldValue.arrayUnion({
+        ...commentObj,
+        authorUid: currentUid,
+        authorName: getMe()?.name || 'Someone',
+      }),
+    }, { merge: true }).catch(() => {});
+    if (postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
+      sendNotif(postAuthorUid, {
+        type: 'comment',
+        fromUid: currentUid,
+        fromName: getMe()?.name || 'Someone',
+        text: `commented: "${String(commentObj.text || '').slice(0, 48)}"`,
+      });
+    }
+  }
+
+  function toggleSharedRepost(postId, isNowReposted, postAuthorUid, postCaption) {
+    if (!db || !currentUid || !postId) return;
+    db.collection('posts').doc(postId).set({
+      reposts: firebase.firestore.FieldValue.increment(isNowReposted ? 1 : -1),
+    }, { merge: true }).catch(() => {});
+    if (isNowReposted && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
+      const shortCap = (postCaption || '').slice(0, 38);
+      sendNotif(postAuthorUid, {
+        type: 'repost',
+        fromUid: currentUid,
+        fromName: getMe()?.name || 'Someone',
+        text: `reposted your update${shortCap ? `: "${shortCap}"` : '.'}`,
+      });
+    }
   }
 
   function updateSharedPost(postId, patch) {
@@ -436,6 +503,9 @@
     unfollowUser,
     acceptFollower,
     publishPost,
+    toggleSharedLike,
+    addSharedComment,
+    toggleSharedRepost,
     updateSharedPost,
     deleteSharedPost,
     pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null),

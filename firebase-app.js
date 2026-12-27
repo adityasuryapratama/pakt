@@ -209,6 +209,7 @@
                 liked: Array.isArray(d.likedBy) ? d.likedBy.includes(uid) : !!d.liked,
                 reposts: Array.isArray(d.repostedBy) ? d.repostedBy.length : (d.reposts || 0),
                 reposted: Array.isArray(d.repostedBy) ? d.repostedBy.includes(uid) : false,
+                viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy : [],
                 comments: d.comments || [],
                 _shared: true,
               });
@@ -377,6 +378,7 @@
       taggedIds: post.taggedIds || [],
       likedBy: [],
       repostedBy: [],
+      viewedBy: [],
       likes: 0,
       reposts: 0,
       comments: [],
@@ -709,6 +711,13 @@
     }
   }
 
+  function markPostViewed(postId) {
+    if (!db || !currentUid || !postId) return;
+    db.collection('posts').doc(postId).set({
+      viewedBy: firebase.firestore.FieldValue.arrayUnion(currentUid),
+    }, { merge: true }).catch(() => {});
+  }
+
   window.paktFirebase = {
     auth,
     db,
@@ -721,6 +730,7 @@
     toggleSharedLike,
     addSharedComment,
     toggleSharedRepost,
+    markPostViewed,
     updateSharedPost,
     deleteSharedPost,
     syncGroup,

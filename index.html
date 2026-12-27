@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=13" />
+  <link rel="stylesheet" href="styles.css?v=17" />
 </head>
 <body>
   <div class="app">
@@ -633,6 +633,52 @@
     </div>
   </div>
 
+  <!-- FULLSCREEN STORY VIEWER -->
+  <div class="story-viewer" id="storyViewer" aria-hidden="true">
+    <div class="sv-progress" id="svProgressBar"></div>
+    <div class="sv-head">
+      <button class="sv-author-btn" id="svAuthorBtn" type="button">
+        <div class="av-sm" id="svAvatar"></div>
+        <div style="text-align:left">
+          <div class="sv-name" id="svName">Name</div>
+          <div class="sv-time" id="svTime">Now</div>
+        </div>
+      </button>
+      <button class="sv-close" id="svCloseBtn" type="button" aria-label="Close">✕</button>
+    </div>
+    <div class="sv-body" id="svBody"></div>
+    <div class="sv-foot">
+      <button class="ghost-btn sv-profile-btn" id="svViewProfileBtn" type="button">View profile</button>
+    </div>
+  </div>
+
+  <!-- SHEET: FRIEND PROFILE PREVIEW -->
+  <div class="overlay" id="userProfileSheet" aria-hidden="true">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <span class="entry-name" id="upHandle">@user</span>
+        <button class="x-btn" data-close="userProfileSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <div class="profile-top">
+          <div class="profile-pic" id="upAvatar"></div>
+          <div class="profile-info">
+            <h2 id="upName">Name</h2>
+            <p class="profile-bio" id="upBio"></p>
+            <div class="profile-counts">
+              <span class="count-static"><strong class="tabular" id="upFollowers">0</strong> <span data-i18n="followersWord">followers</span></span>
+              <span class="count-static"><strong class="tabular" id="upFollowing">0</strong> <span data-i18n="followingWord">following</span></span>
+              <span class="count-static"><strong class="tabular" id="upPostsCount">0</strong> <span data-i18n="postsWord">updates</span></span>
+            </div>
+          </div>
+        </div>
+        <button class="primary-full" id="upFollowBtn" type="button" style="margin:6px 0 12px">Follow</button>
+        <div class="profile-grid-posts" id="upPostsGrid"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- SHEET: SEARCH USERS & CONNECT -->
   <div class="overlay" id="searchUsersSheet" aria-hidden="true">
     <div class="sheet sheet-tall" role="dialog" aria-modal="true">
@@ -819,11 +865,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=16"></script>
+  <script src="app.js?v=17"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=13"></script>
+  <script src="firebase-app.js?v=14"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

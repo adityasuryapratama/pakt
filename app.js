@@ -1807,6 +1807,11 @@ function openPostDetail(postId) {
   }
 
   renderPostDetailBody(post);
+  const viewer = document.querySelector('#postDetailSheet .pd-viewer');
+  const scrollArea = document.querySelector('#postDetailSheet .pd-scroll-area');
+  if (viewer) viewer.classList.remove('is-scrolled');
+  if (scrollArea) scrollArea.scrollTop = 0;
+  if (carousel) carousel.style.transform = 'scale(1)';
   const sheet = document.getElementById('postDetailSheet');
   if (sheet) sheet.classList.add('open');
 
@@ -1856,6 +1861,19 @@ document.getElementById('pdSharePostBtn')?.addEventListener('click', () => {
   const post = state.posts.find((p) => p.id === activeDetailPostId);
   if (post && typeof sharePostAsBeRealCard === 'function') sharePostAsBeRealCard(post);
 });
+
+// BeReal-style smooth shrink-on-scroll motion for hero photo
+document.querySelector('#postDetailSheet .pd-scroll-area')?.addEventListener('scroll', (e) => {
+  const sc = e.currentTarget.scrollTop || 0;
+  const viewer = document.querySelector('#postDetailSheet .pd-viewer');
+  const carousel = document.getElementById('pdCarousel');
+  if (viewer) viewer.classList.toggle('is-scrolled', sc > 70);
+  if (carousel) {
+    const progress = Math.min(1, sc / 140);
+    const scale = 1 - progress * 0.22;
+    carousel.style.transform = `scale(${scale.toFixed(3)})`;
+  }
+}, { passive: true });
 
 document.getElementById('pdMoreBtn')?.addEventListener('click', () => {
   if (!activeDetailPostId) return;

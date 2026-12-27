@@ -613,6 +613,102 @@
     } catch {}
   }
 
+  const GCAL_TOKEN_KEY = 'pakt_gcal_token_v1';
+
+  function getGcalToken() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(GCAL_TOKEN_KEY) || 'null');
+      if (!raw?.token) return '';
+      if (raw.exp && Date.now() > raw.exp) {
+        localStorage.removeItem(GCAL_TOKEN_KEY);
+        return '';
+      }
+      return raw.token;
+    } catch { return ''; }
+  }
+
+  function saveGcalToken(token) {
+    try {
+      if (token) {
+        localStorage.setItem(GCAL_TOKEN_KEY, JSON.stringify({ token, exp: Date.now() + 50 * 60 * 1000 }));
+      } else {
+        localStorage.removeItem(GCAL_TOKEN_KEY);
+      }
+    } catch {}
+  }
+
+  async function connectGoogleCalendar() {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    provider.addScope('https://www.googleapis.com/auth/calendar.events');
+    try {
+      const res = await auth.signInWithPopup(provider);
+      const token = res?.credential?.accessToken || '';
+      if (!token) {
+        toastSafe('Google Calendar access token not returned');
+        return false;
+      }
+      saveGcalToken(token);
+      if (typeof state !== 'undefined') {
+        state.gcalConnected = true;
+        if (typeof save === 'function') save();
+        if (typeof renderTasks === 'function') renderTasks();
+      }
+      toastSafe('Google Calendar connected!');
+      return true;
+    } catch (err) {
+      toastSafe(err?.message || 'Could not connect Google Calendar');
+      return false;
+    }
+  }
+
+  function disconnectGoogleCalendar() {
+    saveGcalToken('');
+    if (typeof state !== 'undefined') {
+      state.gcalConnected = false;
+      if (typeof save === 'function') save();
+      if (typeof renderTasks === 'function') renderTasks();
+    }
+    toastSafe('Google Calendar disconnected');
+  }
+
+  async function pushEventToGCal({ title, due, description = '' }) {
+    const token = getGcalToken();
+    if (!token || !title || !due) return { ok: false, reason: 'no_token_or_due' };
+    const startDate = new Date(due);
+    if (Number.isNaN(startDate.getTime())) return { ok: false, reason: 'bad_date' };
+    const endDate = new Date(startDate.getTime() + 60 * 60 * 1000);
+    try {
+      const r = await fetch('https://www.googleapis.com/calendar/v3/calendars/primary/events', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          summary: title,
+          description: description || 'Synced from pakt.',
+          start: { dateTime: startDate.toISOString() },
+          end: { dateTime: endDate.toISOString() },
+        }),
+      });
+      if (r.status === 401) {
+        saveGcalToken('');
+        if (typeof state !== 'undefined') {
+          state.gcalConnected = false;
+          if (typeof renderTasks === 'function') renderTasks();
+        }
+        return { ok: false, reason: 'expired' };
+      }
+      if (!r.ok) {
+        const txt = await r.text().catch(() => '');
+        return { ok: false, reason: txt.slice(0, 140) || `HTTP ${r.status}` };
+      }
+      return { ok: true };
+    } catch (e) {
+      return { ok: false, reason: String(e?.message || e) };
+    }
+  }
+
   window.paktFirebase = {
     auth,
     db,
@@ -630,6 +726,10 @@
     syncGroup,
     deleteGroup,
     tryJoinFromUrl,
+    getGcalToken,
+    connectGoogleCalendar,
+    disconnectGoogleCalendar,
+    pushEventToGCal,
     pushNow: () => pushStateNow(typeof state !== 'undefined' ? state : null),
   };
 })();

@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=33" />
+  <link rel="stylesheet" href="styles.css?v=34" />
 </head>
 <body>
   <div class="app">
@@ -713,7 +713,8 @@
       <button class="sv-close" id="svCloseBtn" type="button" aria-label="Close">✕</button>
     </div>
     <div class="sv-body" id="svBody"></div>
-    <div class="sv-foot">
+    <div class="sv-foot" style="display:flex;align-items:center;justify-content:space-between;gap:10px">
+      <button class="ghost-btn sv-profile-btn" id="svViewersBtn" type="button" style="display:none">0 views</button>
       <button class="ghost-btn sv-profile-btn" id="svViewProfileBtn" type="button">View profile</button>
     </div>
   </div>
@@ -980,13 +981,71 @@
     </div>
   </div>
 
+  <!-- SHEET: POST DETAIL, ANALYTICS, VIEWERS & REPLIES -->
+  <div class="overlay" id="postDetailSheet" aria-hidden="true">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 id="pdSheetTitle">Post insights</h3>
+        <button class="x-btn" data-close="postDetailSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <div id="pdMediaWrap"></div>
+        <div class="pd-meta-block">
+          <div id="pdCaption" class="pd-caption"></div>
+          <div id="pdSubMeta" class="meta"></div>
+        </div>
+        <div class="dash-stats pd-stats" id="pdStatsGrid">
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="pdViewsLbl">Views</div>
+            <div class="dash-stat-num tabular" id="pdViewsNum">0</div>
+          </div>
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="pdLikesLbl">Likes</div>
+            <div class="dash-stat-num tabular" id="pdLikesNum">0</div>
+          </div>
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="pdCommentsLbl">Comments</div>
+            <div class="dash-stat-num tabular" id="pdCommentsNum">0</div>
+          </div>
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="pdRepostsLbl">Reposts</div>
+            <div class="dash-stat-num tabular" id="pdRepostsNum">0</div>
+          </div>
+        </div>
+
+        <div id="pdOwnerActions" class="pd-owner-actions" style="display:none">
+          <button class="ghost-btn" id="pdEditPostBtn" type="button">Edit post</button>
+          <button class="ghost-btn group-del-chip" id="pdDeletePostBtn" type="button">Delete post</button>
+        </div>
+
+        <div class="divider"></div>
+        <div class="section-label-row">
+          <span class="section-label" id="pdViewersLabel">Viewed by</span>
+          <span class="meta tabular" id="pdViewersCount">0</span>
+        </div>
+        <div id="pdViewersList" class="pd-viewers-list"></div>
+
+        <div class="divider"></div>
+        <div class="section-label-row">
+          <span class="section-label" id="pdCommentsLabel">Comments</span>
+        </div>
+        <div id="pdCommentsList"></div>
+        <form class="comment-form" id="pdCommentForm">
+          <input class="input-box" id="pdCommentInput" type="text" placeholder="Write a comment or reply..." required />
+          <button class="solid-btn" type="submit" data-i18n="sendBtn">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=41"></script>
+  <script src="app.js?v=42"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=30"></script>
+  <script src="firebase-app.js?v=31"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

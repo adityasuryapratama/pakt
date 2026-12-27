@@ -2170,30 +2170,34 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
         lang: state.lang,
       }),
     });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data.tasks) && data.tasks.length) {
-        pendingPlanTasks = data.tasks.map((tk, i) => ({
-          title: String(tk.title || 'Task').slice(0, 72),
-          level: ['light', 'med', 'heavy'].includes(tk.level) ? tk.level : 'med',
-          pts: Number(tk.pts) || (tk.level === 'heavy' ? 3 : tk.level === 'light' ? 1 : 2),
-          note: String(tk.note || ''),
-          subtasks: (Array.isArray(tk.subtasks) ? tk.subtasks : []).map((st, idx) => ({
-            id: `st_${Date.now()}_${i}_${idx}`,
-            title: String(st),
-            done: false,
-          })),
-        }));
-        renderPlanPreview();
-        toast(state.lang === 'id' ? 'Rencana dibuat oleh Gemini AI!' : 'Plan crafted by Gemini AI!');
-        return;
-      }
+    const data = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(data.tasks) && data.tasks.length) {
+      pendingPlanTasks = data.tasks.map((tk, i) => ({
+        title: String(tk.title || 'Task').slice(0, 72),
+        level: ['light', 'med', 'heavy'].includes(tk.level) ? tk.level : 'med',
+        pts: Number(tk.pts) || (tk.level === 'heavy' ? 3 : tk.level === 'light' ? 1 : 2),
+        note: String(tk.note || ''),
+        subtasks: (Array.isArray(tk.subtasks) ? tk.subtasks : []).map((st, idx) => ({
+          id: `st_${Date.now()}_${i}_${idx}`,
+          title: String(st),
+          done: false,
+        })),
+      }));
+      renderPlanPreview();
+      toast(state.lang === 'id' ? `Dibuat oleh Gemini AI (${data.model || 'flash'})!` : `Crafted by Gemini AI (${data.model || 'flash'})!`);
+      return;
     }
-    throw new Error('fallback');
-  } catch {
-    pendingPlanTasks = parseBriefToTasks(text);
-    renderPlanPreview();
-    toast(state.lang === 'id' ? 'Memakai pemecah lokal (pastikan GEMINI_API_KEY aktif di Vercel)' : 'Using local splitter (check GEMINI_API_KEY in Vercel)');
+    const errMsg = data?.detail ? `${data.error}: ${data.detail}` : (data?.error || `HTTP ${res.status}`);
+    throw new Error(errMsg);
+  } catch (err) {
+    const wrap = document.getElementById('planPreviewWrap');
+    const list = document.getElementById('planPreviewList');
+    if (wrap && list) {
+      wrap.style.display = 'block';
+      document.getElementById('planTotalPts').textContent = 'AI error';
+      list.innerHTML = `<div class="plan-card" style="background:var(--bad-bg);color:var(--bad)"><div class="plan-card-title">Gemini AI belum merespons</div><div class="plan-desc" style="color:var(--bad)">${esc(err?.message || 'Unknown error')}</div></div>`;
+    }
+    toast(state.lang === 'id' ? 'AI gagal — cek pesan merah di bawah' : 'AI failed — see error below');
   } finally {
     btn.disabled = false;
     btn.textContent = origLabel;

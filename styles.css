@@ -3578,3 +3578,21 @@ button:active {
   gap: 6px;
   flex-shrink: 0;
 }
+
+/* Undo Toast Action */
+.toast.has-undo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toast-undo-btn {
+  border: 0;
+  background: rgba(255, 255, 255, 0.22);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}

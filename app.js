@@ -1830,7 +1830,10 @@ function openPostDetail(postId) {
   const scrollArea = document.querySelector('#postDetailSheet .pd-scroll-area');
   if (viewer) viewer.classList.remove('is-scrolled');
   if (scrollArea) scrollArea.scrollTop = 0;
-  if (carousel) carousel.style.transform = 'scale(1)';
+  if (carousel) {
+    carousel.style.transform = 'translate3d(0, 0, 0) scale(1)';
+    carousel.style.opacity = '1';
+  }
   const sheet = document.getElementById('postDetailSheet');
   if (sheet) sheet.classList.add('open');
 
@@ -1840,19 +1843,23 @@ function openPostDetail(postId) {
   });
 }
 
+let pdProgrammaticScroll = false;
 document.getElementById('pdCarousel')?.addEventListener('click', (e) => {
   const sl = e.target.closest('[data-pd-slide]');
   if (!sl) return;
   const pid = sl.dataset.pdSlide;
   const post = state.posts.find((p) => p.id === pid);
   if (!post) return;
+  pdProgrammaticScroll = true;
   document.querySelectorAll('#pdCarousel .pd-slide').forEach((el) => el.classList.toggle('active', el.dataset.pdSlide === pid));
   sl.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   renderPostDetailBody(post);
+  setTimeout(() => { pdProgrammaticScroll = false; }, 380);
 });
 
 let pdScrollTimer = null;
 document.getElementById('pdCarousel')?.addEventListener('scroll', () => {
+  if (pdProgrammaticScroll) return;
   clearTimeout(pdScrollTimer);
   pdScrollTimer = setTimeout(() => {
     const carousel = document.getElementById('pdCarousel');
@@ -1873,25 +1880,28 @@ document.getElementById('pdCarousel')?.addEventListener('scroll', () => {
         renderPostDetailBody(post);
       }
     }
-  }, 120);
-});
+  }, 100);
+}, { passive: true });
 
 document.getElementById('pdSharePostBtn')?.addEventListener('click', () => {
   const post = state.posts.find((p) => p.id === activeDetailPostId);
   if (post && typeof sharePostAsBeRealCard === 'function') sharePostAsBeRealCard(post);
 });
 
-// BeReal-style smooth shrink-on-scroll motion for hero photo
+// Pure GPU transform shrink-on-scroll (ZERO layout shift / ZERO scroll oscillation!)
+let pdRafId = 0;
 document.querySelector('#postDetailSheet .pd-scroll-area')?.addEventListener('scroll', (e) => {
   const sc = e.currentTarget.scrollTop || 0;
-  const viewer = document.querySelector('#postDetailSheet .pd-viewer');
-  const carousel = document.getElementById('pdCarousel');
-  if (viewer) viewer.classList.toggle('is-scrolled', sc > 70);
-  if (carousel) {
-    const progress = Math.min(1, sc / 140);
-    const scale = 1 - progress * 0.22;
-    carousel.style.transform = `scale(${scale.toFixed(3)})`;
-  }
+  cancelAnimationFrame(pdRafId);
+  pdRafId = requestAnimationFrame(() => {
+    const carousel = document.getElementById('pdCarousel');
+    if (!carousel) return;
+    const progress = Math.min(1, Math.max(0, sc / 220));
+    const scale = 1 - progress * 0.24;
+    const ty = progress * 36;
+    carousel.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+    carousel.style.opacity = (1 - progress * 0.15).toFixed(3);
+  });
 }, { passive: true });
 
 document.getElementById('pdMoreBtn')?.addEventListener('click', () => {

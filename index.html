@@ -18,6 +18,9 @@
   <style>
     /* Critical inline safety + silky-smooth BeReal x IG motion for Post Viewer */
     .pd-fullscreen-overlay{position:fixed;inset:0;padding:0!important;margin:0;z-index:200;background:#080808!important;display:none;align-items:stretch!important;justify-content:center;opacity:0;pointer-events:none;transition:opacity .28s cubic-bezier(.22,1,.36,1)}
+    #userProfileSheet{z-index:215}
+    #editPostSheet{z-index:225}
+    #commentsSheet{z-index:220}
     .pd-fullscreen-overlay.open{display:flex!important;opacity:1;pointer-events:auto;animation:pdFadeIn .28s cubic-bezier(.22,1,.36,1) both}
     .pd-fullscreen-overlay.open .pd-viewer{animation:pdZoomIn .34s cubic-bezier(.22,1,.36,1) both}
     .pd-fullscreen-overlay.open .pd-section{animation:pdRise .38s cubic-bezier(.22,1,.36,1) both}
@@ -1101,7 +1104,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=45"></script>
+  <script src="app.js?v=46"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

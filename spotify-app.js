@@ -48,6 +48,8 @@
   }
 
   async function startSpotifyLogin() {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(EXP_KEY);
     const verifier = randomStr(64);
     const challenge = await sha256Base64Url(verifier);
     localStorage.setItem(VERIFIER_KEY, verifier);
@@ -58,6 +60,7 @@
       redirect_uri: REDIRECT_URI,
       code_challenge_method: 'S256',
       code_challenge: challenge,
+      show_dialog: 'true',
     });
     window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
   }
@@ -115,10 +118,10 @@
         localStorage.removeItem(EXP_KEY);
         return { error: 'expired' };
       }
-      if (res.status === 403) {
-        return { error: 'forbidden' };
+      if (!res.ok) {
+        const bodyText = await res.text().catch(() => '');
+        return { error: `http_${res.status}`, detail: bodyText.slice(0, 180) };
       }
-      if (!res.ok) return { error: `http_${res.status}` };
       return { data: await res.json() };
     } catch {
       return { error: 'network' };
@@ -130,13 +133,16 @@
     const box = document.getElementById('spResultsList');
     const loginCta = document.getElementById('spConnectInlineBtn');
     if (box) box.innerHTML = '';
+    if (loginCta) {
+      loginCta.style.display = 'block';
+      loginCta.textContent = 'Reconnect Spotify';
+    }
     if (res.error === 'expired' || res.error === 'no_token') {
-      if (loginCta) loginCta.style.display = 'block';
-      setStatus('Connect Spotify again to browse your tracks.');
-    } else if (res.error === 'forbidden') {
-      setStatus('Spotify blocked this account (403). Add your Spotify email in Developer Dashboard → User Management, then reconnect.');
+      setStatus('Connect Spotify to browse your recent, top, or saved songs.');
+    } else if (res.detail) {
+      setStatus(`Spotify (${res.error}): ${res.detail}`);
     } else {
-      setStatus(`Spotify error (${res.error}). Try reconnecting in Settings.`);
+      setStatus(`Spotify error (${res.error}). Tap Reconnect Spotify above.`);
     }
     return true;
   }
@@ -190,7 +196,7 @@
       const tracks = [];
       const seen = new Set();
       const np = await spFetch('/me/player/currently-playing');
-      if (np.error === 'forbidden' || np.error === 'expired') return showErrorIfAny(np);
+      if (np.error === 'expired' || np.error?.startsWith('http_403')) return showErrorIfAny(np);
       if (np.data?.item?.id) { seen.add(np.data.item.id); tracks.push(np.data.item); }
       const rec = await spFetch('/me/player/recently-played?limit=15');
       if (showErrorIfAny(rec)) return;

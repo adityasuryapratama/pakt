@@ -1414,8 +1414,13 @@ function renderCommentsSheet(postId) {
   document.getElementById('commentsList').innerHTML = comments.length
     ? comments
         .map((c) => {
-          const author = getMember(c.authorId);
-          return `<div class="comment-row"><div class="av-sm">${humanSVG(author.avatar)}</div><div><div class="entry-name">${esc(author.name)} <span class="entry-meta">· ${esc(c.time)}</span></div><div class="comment-text">${esc(c.text)}</div></div></div>`;
+          const myUid = window.paktFirebase?.auth?.currentUser?.uid;
+          const isMine = c.authorUid && myUid ? c.authorUid === myUid : c.authorId === state.userId;
+          const author = isMine
+            ? getMe()
+            : (state.members.find((m) => m.id === c.authorUid) || { name: c.authorName || 'Friend', avatar: { style: 'adventurer', seed: c.authorName || 'pakt', bg: '#EFECE4' } });
+          const openAttr = isMine ? '' : (c.authorUid ? `data-open-profile="${esc(c.authorUid)}" style="cursor:pointer"` : '');
+          return `<div class="comment-row"><div class="av-sm" ${openAttr}>${avatarWithWorkload(author)}</div><div><div class="entry-name" ${openAttr}>${esc(author.name)} <span class="entry-meta">· ${esc(c.time)}</span></div><div class="comment-text">${esc(c.text)}</div></div></div>`;
         })
         .join('')
     : `<p class="meta" style="padding:8px 0">${t('noComments')}</p>`;
@@ -1746,6 +1751,9 @@ document.addEventListener('click', (e) => {
       if (p && !p.liked) {
         p.liked = true;
         p.likes = (p.likes || 0) + 1;
+        if (window.paktFirebase?.toggleSharedLike) {
+          window.paktFirebase.toggleSharedLike(p.id, true, p.authorId, p.caption);
+        }
         save();
       }
       const burst = document.createElement('div');

@@ -1,0 +1,9 @@
+{
+  "name": "pakt.",
+  "short_name": "pakt.",
+  "description": "Promises you actually keep. Split group tasks fairly, share quick proof, and keep your streak.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#e54d2e"
+}

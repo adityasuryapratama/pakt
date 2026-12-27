@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFFFFF" />
+  <link rel="manifest" href="manifest.json" />
+  <title>pakt — Group work &amp; proof</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- SPLASH / INTRO SCREEN (PLAYFUL BRAND EXPERIENCE) -->
+    <div class="splash-screen" id="splashScreen" aria-hidden="false">
+      <div class="splash-aura" aria-hidden="true"></div>
+      <div class="splash-center">
+        <div class="splash-mascot" id="splashMascot"></div>
+        <div class="splash-word" aria-label="pakt.">
+          <span class="sp-l">p</span><span class="sp-l">a</span><span class="sp-l">k</span><span class="sp-l">t</span><span class="splash-dot">.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- AUTH SCREEN (FIRST VISIT) -->
+    <section class="auth-screen" id="authScreen" aria-label="Sign in">
+      <div class="auth-inner">
+        <div class="auth-brand">
+          <span class="auth-wordmark">pakt<span class="brand-dot">.</span></span>
+          <p class="meta" data-i18n="authTagline">Make a pact with your team. Drop proof. Keep it moving.</p>
+        </div>
+
+        <div class="auth-methods">
+          <button class="auth-provider" id="loginGoogleBtn" type="button">
+            <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
+            <span data-i18n="continueGoogle">Continue with Google</span>
+          </button>
+
+          <button class="auth-provider" id="loginPhoneBtn" type="button">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+            <span data-i18n="continuePhone">Continue with phone</span>
+          </button>
+        </div>
+
+        <div class="or-line"><span data-i18n="orLabel">or</span></div>
+
+        <form class="auth-form" id="authEmailForm">
+          <input class="input-box" id="authIdentifier" type="text" data-i18n-placeholder="emailOrPhonePh" placeholder="Email or phone number" required />
+          <input class="input-box" id="authPassword" type="password" data-i18n-placeholder="passwordPh" placeholder="Password" />
+          <button class="primary-full" type="submit" data-i18n="continueEmail">Continue</button>
+        </form>
+
+        <button class="skip-auth" id="skipAuthBtn" type="button" data-i18n="skipAuth">Just look around</button>
+      </div>
+    </section>
+
+    <!-- ONBOARDING FLOW -->
+    <section class="onboard-screen" id="onboardScreen" aria-label="Onboarding">
+      <div class="onboard-top">
+        <div class="onboard-dots">
+          <span class="ob-dot active" id="obDot1"></span>
+          <span class="ob-dot" id="obDot2"></span>
+        </div>
+        <button class="lang-switch" id="obLangBtn" type="button">EN</button>
+      </div>
+
+      <!-- Step 1: Focus -->
+      <div class="ob-step active" id="obStep1">
+        <h1 data-i18n="obFocusTitle">What are you mostly using this for?</h1>
+        <p class="meta" data-i18n="obFocusSub">We'll tailor your home view to match.</p>
+
+        <div class="focus-grid" id="focusOptions">
+          <button class="focus-card active" data-focus="groups" type="button">
+            <strong data-i18n="focusGroups">Group projects</strong>
+            <span data-i18n="focusGroupsSub">Split tasks fairly &amp; see who's moving</span>
+          </button>
+          <button class="focus-card" data-focus="study" type="button">
+            <strong data-i18n="focusStudy">Daily study</strong>
+            <span data-i18n="focusStudySub">Stay consistent with quick proof logs</span>
+          </button>
+          <button class="focus-card" data-focus="exams" type="button">
+            <strong data-i18n="focusExams">Exam prep</strong>
+            <span data-i18n="focusExamsSub">Deadlines synced straight to calendar</span>
+          </button>
+          <button class="focus-card" data-focus="side" type="button">
+            <strong data-i18n="focusSide">Side projects</strong>
+            <span data-i18n="focusSideSub">Share what you're building with friends</span>
+          </button>
+        </div>
+
+        <button class="primary-full" id="obNextBtn" type="button" data-i18n="nextBtn">Next</button>
+      </div>
+
+      <!-- Step 2: Character Setup -->
+      <div class="ob-step" id="obStep2">
+        <h1 data-i18n="obCharTitle">Make your character</h1>
+        <p class="meta" data-i18n="obCharSub">Your friends see this on the feed and in your groups.</p>
+
+        <div class="ob-preview-wrap">
+          <div class="avatar-studio-card" id="obAvatarCard">
+            <img id="obAvatarImg" alt="Your character" />
+          </div>
+          <button class="ghost-btn" id="obRandomizeBtn" type="button" data-i18n="shuffleBtn">Shuffle</button>
+        </div>
+
+        <input class="input-box" id="obNameInput" type="text" maxlength="16" placeholder="Your name" />
+        <div class="ob-custom">
+          <span class="field-lbl" data-i18n="styleLabel">Art style</span>
+          <div class="opt-strip" id="obStyleOpts"></div>
+        </div>
+
+        <button class="primary-full" id="obFinishBtn" type="button" data-i18n="startBtn">Let's go</button>
+      </div>
+    </section>
+
+    <!-- Top Header -->
+    <header class="header">
+      <button class="wordmark" id="brandBtn" type="button">pakt<span class="brand-dot">.</span></button>
+
+      <div class="header-actions">
+        <button class="lang-switch" id="quickLangBtn" type="button" aria-label="Switch language">EN</button>
+        <button class="icon-trigger" id="notifBtn" type="button" aria-label="Notifications">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+          <span class="dot-badge" id="notifDot"></span>
+        </button>
+        <button class="streak-trigger" id="streakBtn" type="button" aria-label="Streak">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2.1c.4 3.4-1.3 5.2-2.7 6.8-.9 1-1.8 2-1.8 3.6 0 1.9 1.4 3.5 3.1 3.5 1.8 0 3.2-1.5 3.2-3.5 0-1.1-.4-2.1-.9-3 2.7 1.4 4.6 4.1 4.6 7.3A7 7 0 0 1 12 23a7 7 0 0 1-7-7c0-3.1 1.7-5.6 3.7-7.7C10.5 6.4 12.4 4.6 13.5 2.1z"/></svg>
+          <span id="streakNum">4</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="main">
+      <!-- TAB 1: TODAY / FEED -->
+      <section class="view active" id="view-feed">
+        <!-- Story strip across all friends -->
+        <div class="story-strip" id="storyStrip"></div>
+
+        <div class="feed-toolbar">
+          <div class="seg" role="tablist">
+            <button class="seg-item active" data-feed-filter="all" type="button" data-i18n="filterAll">All</button>
+            <button class="seg-item" data-feed-filter="following" type="button" data-i18n="filterFollowing">Following</button>
+            <button class="seg-item" data-feed-filter="group" type="button" data-i18n="filterGroup">My groups</button>
+          </div>
+          <button class="subtle-action" id="openSocialBtn" type="button">
+            <span id="followingCountTop">3</span> <span data-i18n="followingWord">following</span>
+          </button>
+        </div>
+
+        <div class="feed-stream" id="feedStream"></div>
+      </section>
+
+      <!-- TAB 2: GROUPS (MULTIPLE!) -->
+      <section class="view" id="view-groups">
+        <div class="view-title-row">
+          <h1 data-i18n="groupsTitle">Groups</h1>
+          <button class="pill-btn" id="openNewGroupBtn" type="button" data-i18n="newGroup">+ New</button>
+        </div>
+
+        <!-- Horizontal Group Switcher -->
+        <div class="group-chips" id="groupChips"></div>
+
+        <!-- Active Group Header & Mascot Companion -->
+        <div class="group-banner">
+          <div style="flex:1;min-width:0">
+            <div class="eyebrow" id="activeGroupCourse">DES301</div>
+            <h2 id="activeGroupName">Studio Project</h2>
+            <p class="meta" id="activeGroupDue">Due Jan 14</p>
+            <div class="proj-bar-track"><div class="proj-bar-fill" id="activeGroupBar" style="width:40%"></div></div>
+          </div>
+          <div class="group-banner-actions">
+            <button class="ghost-btn" id="openPlanBtn" type="button" data-i18n="planBtn">Auto-split</button>
+            <button class="ghost-btn" id="openInviteBtn" type="button" data-i18n="inviteBtn">Invite</button>
+            <button class="ghost-btn" id="openSpinBtn" type="button" data-i18n="spinBtn">Spin all</button>
+          </div>
+        </div>
+
+        <!-- Piko Brand Mascot Companion Strip -->
+        <div class="piko-strip" id="pikoStrip">
+          <div class="piko-avatar" id="pikoStripSvg"></div>
+          <div class="piko-copy">
+            <div class="piko-name">Piko <span class="meta" id="pikoStateTag">· watching</span></div>
+            <p id="pikoStripMsg">2 tasks left before critique. You've got this.</p>
+          </div>
+        </div>
+
+        <!-- Team Roster Row (Clean horizontal portraits) -->
+        <div class="roster-row" id="activeGroupRoster"></div>
+
+        <div class="divider"></div>
+
+        <!-- Group Tasks -->
+        <div class="section-label-row">
+          <span class="section-label" data-i18n="tasksLabel">Tasks</span>
+          <span class="meta tabular" id="activeGroupProgress">0/0</span>
+        </div>
+
+        <div class="task-filter-pills" id="groupTaskFilters">
+          <button class="tf-pill active" data-gt-filter="all" type="button">All</button>
+          <button class="tf-pill" data-gt-filter="mine" type="button">Mine</button>
+          <button class="tf-pill" data-gt-filter="open" type="button">Open</button>
+          <button class="tf-pill" data-gt-filter="stuck" type="button">Stuck</button>
+          <button class="tf-pill" data-gt-filter="done" type="button">Done</button>
+        </div>
+
+        <form class="add-inline" id="addGroupTaskForm">
+          <input class="input-plain" id="newGroupTaskInput" type="text" data-i18n-placeholder="addTaskPh" placeholder="Add a task..." required />
+          <button class="text-submit" type="submit" data-i18n="addBtn">Add</button>
+        </form>
+
+        <div class="row-list" id="groupTaskRows"></div>
+      </section>
+
+      <!-- TAB 3: TASKS & CALENDAR -->
+      <section class="view" id="view-tasks">
+        <div class="view-title-row">
+          <h1 data-i18n="tasksTitle">Tasks</h1>
+          <div class="streak-inline tabular">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2.1c.4 3.4-1.3 5.2-2.7 6.8-.9 1-1.8 2-1.8 3.6 0 1.9 1.4 3.5 3.1 3.5 1.8 0 3.2-1.5 3.2-3.5 0-1.1-.4-2.1-.9-3 2.7 1.4 4.6 4.1 4.6 7.3A7 7 0 0 1 12 23a7 7 0 0 1-7-7c0-3.1 1.7-5.6 3.7-7.7C10.5 6.4 12.4 4.6 13.5 2.1z"/></svg>
+            <span id="tasksStreakNum">4</span>
+            <span class="meta" data-i18n="dayStreak">day streak</span>
+          </div>
+        </div>
+
+        <!-- Minimal 7-day strip -->
+        <div class="week-strip" id="weekStrip"></div>
+
+        <!-- Cross-group focus summary -->
+        <div class="focus-summary" id="focusSummaryBox"></div>
+
+        <div class="divider"></div>
+
+        <div class="section-label-row">
+          <span class="section-label" data-i18n="personalLabel">Personal</span>
+          <span class="meta tabular" id="personalRatio">0/0</span>
+        </div>
+
+        <form class="add-personal" id="addPersonalTaskForm">
+          <input class="input-plain" id="newPersonalTaskInput" type="text" data-i18n-placeholder="addPersonalPh" placeholder="New personal task..." required />
+          <div class="add-personal-bottom">
+            <input class="date-plain" id="newPersonalDueInput" type="datetime-local" />
+            <button class="text-submit" type="submit" data-i18n="addBtn">Add</button>
+          </div>
+        </form>
+
+        <div class="row-list" id="personalTaskRows"></div>
+
+        <div class="divider"></div>
+
+        <!-- Reminder Row -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title" data-i18n="dailyReminder">Daily reminder</div>
+            <div class="meta" id="notifStatusMeta">Not enabled</div>
+          </div>
+          <div class="setting-right">
+            <input class="time-pill" id="reminderTimeInput" type="time" value="20:00" />
+            <button class="ghost-btn" id="enableNotifBtn" type="button" data-i18n="enableBtn">Allow</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: YOU / PROFILE (CLEAN SOCIAL PROFILE) -->
+      <section class="view" id="view-you">
+        <div class="profile-head-bar">
+          <span class="entry-name" id="profileHandleTop">@raka</span>
+          <button class="icon-trigger" id="openSettingsHubBtn" type="button" aria-label="Settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          </button>
+        </div>
+
+        <div class="profile-top">
+          <div class="profile-pic" id="profileAvatarBig"></div>
+          <div class="profile-info">
+            <h1 id="profileName">Raka</h1>
+            <p class="profile-bio" id="profileBio">Wrapping up studio week. Always down for coffee.</p>
+            <div class="profile-counts">
+              <button class="count-btn" id="followersBtn" type="button">
+                <strong class="tabular" id="followersCount">14</strong> <span data-i18n="followersWord">followers</span>
+              </button>
+              <button class="count-btn" id="followingBtn" type="button">
+                <strong class="tabular" id="followingCount">4</strong> <span data-i18n="followingWord">following</span>
+              </button>
+              <span class="count-static">
+                <strong class="tabular" id="postsCount">0</strong> <span data-i18n="postsWord">updates</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div class="profile-cta-row">
+          <button class="ghost-btn flex-1" id="openCharSheetBtn" type="button" data-i18n="editCharBtn">Edit character</button>
+          <button class="ghost-btn flex-1" id="openSettingsHubBtn2" type="button" data-i18n="settingsBtn">Settings</button>
+        </div>
+
+        <div class="profile-tabs" role="tablist">
+          <button class="ptab active" data-profile-tab="posts" type="button" data-i18n="myUpdatesTab">Updates</button>
+          <button class="ptab" data-profile-tab="reposts" type="button" data-i18n="repostsTab">Reposts</button>
+          <button class="ptab" data-profile-tab="private" type="button" data-i18n="privateTab">Private</button>
+        </div>
+
+        <div class="month-strip" id="profileMonthStrip"></div>
+
+        <div class="profile-grid-posts" id="profilePostsGrid"></div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tabbar" aria-label="Main navigation">
+      <button class="tab-btn active" data-tab="feed" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+        <span data-i18n="navFeed">Today</span>
+      </button>
+      <button class="tab-btn" data-tab="groups" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><path d="M16 7.5a3 3 0 0 1 0 5.5"/><path d="M17.5 14.2c2.3.5 4 2.4 4 5.3"/></svg>
+        <span data-i18n="navGroups">Groups</span>
+      </button>
+      <button class="tab-fab" id="fabPostBtn" type="button" aria-label="Post update">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+      <button class="tab-btn" data-tab="tasks" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12l2.5 2.5L16 9"/></svg>
+        <span data-i18n="navTasks">Tasks</span>
+      </button>
+      <button class="tab-btn" data-tab="you" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.8"/><path d="M4.5 20c0-3.6 3.4-6.5 7.5-6.5s7.5 2.9 7.5 6.5"/></svg>
+        <span data-i18n="navYou">You</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- SHEET: POST CHECK-IN (CAMERA + UPLOAD) -->
+  <div class="overlay" id="postSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="postSheetTitle">Post an update</h3>
+        <button class="x-btn" data-close="postSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <form class="sheet-content" id="postForm">
+        <label class="field-lbl" for="postTaskSelect" data-i18n="whichTask">Task</label>
+        <select class="input-box" id="postTaskSelect"></select>
+
+        <div class="cam-frame">
+          <video id="camVideo" autoplay playsinline muted hidden></video>
+          <img id="camPreview" alt="Preview" hidden />
+          <div class="cam-empty" id="camEmpty">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
+            <span data-i18n="camPrompt">Snap a quick proof photo</span>
+          </div>
+          <canvas id="camCanvas" hidden></canvas>
+        </div>
+
+        <div class="cam-btns">
+          <button class="ghost-btn" id="openCamBtn" type="button" data-i18n="openCam">Camera</button>
+          <button class="solid-btn" id="shutterBtn" type="button" hidden data-i18n="snapBtn">Snap</button>
+          <label class="ghost-btn" style="cursor:pointer">
+            <span data-i18n="uploadBtn">Upload</span>
+            <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+          </label>
+          <button class="ghost-btn" id="retakeBtn" type="button" hidden data-i18n="retakeBtn">Retake</button>
+        </div>
+
+        <label class="field-lbl" for="postNote" data-i18n="noteLabel">Note</label>
+        <textarea class="input-box" id="postNote" rows="2" data-i18n-placeholder="notePh" placeholder="What did you finish?" required></textarea>
+
+        <span class="field-lbl" data-i18n="tagFriendsLabel">Tag friends</span>
+        <div class="opt-strip" id="postTagChips"></div>
+
+        <span class="field-lbl" data-i18n="musicLabel">Soundtrack (Spotify)</span>
+        <div class="song-picker">
+          <select class="input-box" id="postSongSelect">
+            <option value="">No track</option>
+          </select>
+          <input class="input-box" id="postSpotifyUrl" type="url" placeholder="Or paste open.spotify.com/track/..." />
+        </div>
+
+        <span class="field-lbl" data-i18n="privacyLabel">Visibility</span>
+        <div class="seg" id="postPrivacySeg" style="width:100%;display:grid;grid-template-columns:1fr 1fr 1fr">
+          <button class="seg-item active" data-post-privacy="public" type="button" data-i18n="visPublic">Public</button>
+          <button class="seg-item" data-post-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
+          <button class="seg-item" data-post-privacy="private" type="button" data-i18n="visPrivate">Private</button>
+        </div>
+
+        <label class="field-lbl" for="postLink" data-i18n="linkLabel">Link (optional)</label>
+        <input class="input-box" id="postLink" type="url" placeholder="https://..." />
+
+        <button class="primary-full" type="submit" data-i18n="postSubmit">Post &amp; keep streak</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SHEET: SPIN WHEEL -->
+  <div class="overlay" id="spinSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="spinTitle">Fair Spin All</h3>
+        <button class="x-btn" data-close="spinSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <p class="meta" data-i18n="fairSpinSub">Assigns every task across teammates at once, balanced by effort weight (Light / Medium / Heavy).</p>
+        <div id="fairSpinResultList" class="plan-list"></div>
+        <button class="primary-full" id="fairSpinAllBtn" type="button" data-i18n="spinAllNow">Spin all fairly</button>
+
+        <div class="divider" style="margin:12px 0"></div>
+        <span class="field-lbl" data-i18n="orSingleSpin">Or spin one task</span>
+        <select class="input-box" id="spinTaskSelect"></select>
+        <div class="wheel-box">
+          <div class="wheel-pin"></div>
+          <canvas id="spinCanvas" width="220" height="220"></canvas>
+          <button class="wheel-trigger" id="spinGoBtn" type="button" data-i18n="spinGo">Spin</button>
+        </div>
+        <div class="spin-msg" id="spinResult"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: NEW GROUP -->
+  <div class="overlay" id="newGroupSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="newGroupTitle">New group</h3>
+        <button class="x-btn" data-close="newGroupSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <form class="sheet-content" id="newGroupForm">
+        <label class="field-lbl" for="ngName" data-i18n="groupNameLabel">Group name</label>
+        <input class="input-box" id="ngName" type="text" placeholder="e.g. Macro Paper" required />
+
+        <label class="field-lbl" for="ngCourse" data-i18n="courseLabel">Course / tag</label>
+        <input class="input-box" id="ngCourse" type="text" placeholder="e.g. ECON201" required />
+
+        <label class="field-lbl" for="ngDue" data-i18n="dueLabel">Due date</label>
+        <input class="input-box" id="ngDue" type="date" required />
+
+        <label class="field-lbl" for="ngMembers" data-i18n="membersLabel">Teammates (comma separated)</label>
+        <input class="input-box" id="ngMembers" type="text" placeholder="e.g. Hana, Leo, Maya" />
+
+        <button class="primary-full" type="submit" data-i18n="createGroupBtn">Create group</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SHEET: SOCIAL -->
+  <div class="overlay" id="socialSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 id="socialTitle">Following</h3>
+        <button class="x-btn" data-close="socialSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content" id="socialBody"></div>
+    </div>
+  </div>
+
+  <!-- SHEET: SETTINGS HUB -->
+  <div class="overlay" id="settingsHubSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="settingsBtn">Settings</h3>
+        <button class="x-btn" data-close="settingsHubSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <div class="account-list" style="margin-top:0;border-top:none">
+          <button class="acct-row" id="hubEditCharBtn" type="button">
+            <span data-i18n="editCharBtn">Edit character</span>
+            <span class="meta">›</span>
+          </button>
+          <button class="acct-row" id="openSettingsBtn" type="button">
+            <span data-i18n="accountSettings">Account &amp; security</span>
+            <span class="meta">›</span>
+          </button>
+        </div>
+
+        <div class="setting-row" style="padding:6px 0">
+          <div class="setting-title" data-i18n="defaultPrivacy">Default privacy</div>
+          <div class="seg">
+            <button class="seg-item" data-set-privacy="public" type="button" data-i18n="visPublic">Public</button>
+            <button class="seg-item" data-set-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
+            <button class="seg-item" data-set-privacy="private" type="button" data-i18n="visPrivate">Private</button>
+          </div>
+        </div>
+
+        <div class="account-list" style="margin-top:4px">
+          <button class="acct-row" id="connectSpotifyBtn" type="button">
+            <span>Spotify</span>
+            <span class="meta" id="spotifyStatusMeta">Connect ›</span>
+          </button>
+        </div>
+
+        <div class="setting-row" style="padding:6px 0">
+          <div class="setting-title" data-i18n="themeLabel">Theme</div>
+          <div class="seg">
+            <button class="seg-item" data-set-theme="light" type="button">Light</button>
+            <button class="seg-item" data-set-theme="warm" type="button">Warm</button>
+            <button class="seg-item" data-set-theme="dark" type="button">Dark</button>
+          </div>
+        </div>
+
+        <div class="setting-row" style="padding:6px 0">
+          <div class="setting-title" data-i18n="languageLabel">Language</div>
+          <div class="seg">
+            <button class="seg-item" data-set-lang="en" type="button">English</button>
+            <button class="seg-item" data-set-lang="id" type="button">Indonesia</button>
+          </div>
+        </div>
+
+        <div class="account-list">
+          <button class="acct-row" id="replayIntroBtn" type="button">
+            <span data-i18n="replayIntro">Replay intro</span>
+            <span class="meta">›</span>
+          </button>
+          <button class="acct-row" id="signOutBtn" type="button">
+            <span data-i18n="signOutBtn">Sign out</span>
+            <span class="meta">›</span>
+          </button>
+        </div>
+
+        <button class="danger-link" id="resetBtn" type="button" data-i18n="resetDemo">Reset workspace</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: CHARACTER EDITOR -->
+  <div class="overlay" id="charSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="editCharBtn">Edit character</h3>
+        <button class="x-btn" data-close="charSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <div class="ob-preview-wrap">
+          <div class="avatar-studio-card" id="charAvatarCard">
+            <img id="charAvatarImg" alt="Your character" />
+          </div>
+          <div class="cam-btns" style="justify-content:center;margin-top:4px">
+            <button class="ghost-btn" id="charRandomizeBtn" type="button" data-i18n="shuffleBtn">Shuffle</button>
+            <button class="solid-btn" id="openSelfieCamBtn" type="button" data-i18n="takeSelfieBtn">Take selfie</button>
+            <label class="ghost-btn" style="cursor:pointer">
+              <span data-i18n="fromGalleryBtn">Gallery</span>
+              <input type="file" id="selfieAvatarInput" accept="image/*" hidden />
+            </label>
+          </div>
+          <div id="selfieLiveWrap" style="display:none;width:100%;max-width:210px;margin-top:8px">
+            <div class="cam-frame" style="aspect-ratio:1/1;border-radius:26px">
+              <video id="selfieVideo" autoplay playsinline muted style="transform:scaleX(-1)"></video>
+            </div>
+            <div class="cam-btns" style="justify-content:center;margin-top:8px">
+              <button class="solid-btn" id="snapSelfieBtn" type="button" data-i18n="snapBtn">Snap</button>
+              <button class="ghost-btn" id="cancelSelfieBtn" type="button" data-i18n="cancelBtn">Cancel</button>
+            </div>
+          </div>
+          <div class="opt-strip" id="selfieTraitStrip" style="justify-content:center;margin-top:6px">
+            <button class="opt" id="toggleGlassesBtn" type="button" data-i18n="glassesOpt">Glasses</button>
+            <button class="opt" id="toggleHatBtn" type="button" data-i18n="hatOpt">Hair / Hat</button>
+            <button class="opt" id="useCleanPhotoBtn" type="button" style="display:none" data-i18n="useRealPhoto">Real photo</button>
+          </div>
+          <p class="meta" id="selfieMatchNote" style="display:none;text-align:center;margin-top:2px"></p>
+        </div>
+        <div class="editor">
+          <label class="field-lbl" for="charNameInput" data-i18n="nameLabel">Display name</label>
+          <input class="input-box" id="charNameInput" type="text" maxlength="16" />
+
+          <label class="field-lbl" for="charBioInput" data-i18n="bioLabel">Bio</label>
+          <input class="input-box" id="charBioInput" type="text" maxlength="70" />
+
+          <span class="field-lbl" data-i18n="styleLabel">Art style</span>
+          <div class="opt-strip" id="styleOpts"></div>
+
+          <span class="field-lbl" data-i18n="bgLabel">Backdrop</span>
+          <div class="swatches" id="bgSwatches"></div>
+
+          <p class="meta" style="margin-top:4px" data-i18n="autoMoodNote">Expression updates automatically from your workload.</p>
+        </div>
+        <button class="primary-full" data-close="charSheet" type="button" data-i18n="doneBtn">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: COMMENTS -->
+  <div class="overlay" id="commentsSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="commentsTitle">Comments</h3>
+        <button class="x-btn" data-close="commentsSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <div id="commentsList"></div>
+        <form class="comment-form" id="commentForm">
+          <input class="input-box" id="commentInput" type="text" data-i18n-placeholder="commentPh" placeholder="Drop a comment..." required />
+          <button class="solid-btn" type="submit" data-i18n="sendBtn">Send</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: ACCOUNT & SECURITY -->
+  <div class="overlay" id="settingsSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="accountSettings">Account &amp; security</h3>
+        <button class="x-btn" data-close="settingsSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <form class="sheet-content" id="passwordForm">
+        <div class="acct-meta-box">
+          <div class="eyebrow" data-i18n="signedInAs">Signed in as</div>
+          <div id="acctEmailDisplay" style="font-weight:600;font-size:0.88rem">raka@campus.edu</div>
+        </div>
+
+        <label class="field-lbl" for="curPass" data-i18n="currentPass">Current password</label>
+        <input class="input-box" id="curPass" type="password" placeholder="••••••••" />
+
+        <label class="field-lbl" for="newPass" data-i18n="newPass">New password</label>
+        <input class="input-box" id="newPass" type="password" placeholder="At least 8 characters" minlength="8" required />
+
+        <button class="primary-full" type="submit" data-i18n="savePass">Update password</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- SHEET: AUTO-SPLIT BRIEF / PDF INTO TASKS -->
+  <div class="overlay" id="planSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="planTitle">Turn brief into tasks</h3>
+        <button class="x-btn" data-close="planSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <p class="meta" data-i18n="planSub">Paste your assignment brief or upload a PDF/TXT. We'll draft tasks with effort weights and assign them fairly in one tap.</p>
+
+        <div class="cam-btns">
+          <label class="ghost-btn" style="cursor:pointer">
+            <span data-i18n="uploadBriefBtn">Upload PDF / TXT</span>
+            <input type="file" id="briefFileInput" accept=".txt,.md,.pdf" hidden />
+          </label>
+          <button class="ghost-btn" id="fillSampleBriefBtn" type="button" data-i18n="sampleBriefBtn">Use sample brief</button>
+        </div>
+
+        <textarea class="input-box" id="briefTextInput" rows="5" data-i18n-placeholder="briefPh" placeholder="Paste instructions, chapters (Ch 1, Ch 2...), or bullet points here..."></textarea>
+
+        <button class="solid-btn" id="generatePlanBtn" type="button" style="width:100%" data-i18n="generatePlanBtn">Suggest tasks &amp; weights</button>
+
+        <div id="planPreviewWrap" style="display:none;margin-top:8px">
+          <div class="section-label-row">
+            <span class="section-label" data-i18n="suggestedPlan">Suggested plan</span>
+            <span class="meta" id="planTotalPts">0 pts</span>
+          </div>
+          <div id="planPreviewList" class="plan-list"></div>
+          <button class="primary-full" id="applyAndSpinPlanBtn" type="button" data-i18n="applyAndSpinBtn">Add tasks &amp; Fair Spin All</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: INVITE LINK -->
+  <div class="overlay" id="inviteSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="inviteTitle">Invite your group</h3>
+        <button class="x-btn" data-close="inviteSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content">
+        <p class="meta" data-i18n="inviteSub">Share one link — teammates can see tasks right away before signing up.</p>
+        <div class="invite-link-box">
+          <span class="invite-url" id="inviteUrlText">https://pakt.app/join/studio</span>
+          <button class="solid-btn" id="copyInviteBtn" type="button" data-i18n="copyBtn">Copy</button>
+        </div>
+        <a class="primary-full" id="shareWaBtn" href="#" target="_blank" rel="noopener noreferrer" style="text-align:center;text-decoration:none;background:#1b7a58" data-i18n="shareWaBtn">Send to WhatsApp</a>
+        <button class="ghost-btn" id="exportGroupIcsBtn" type="button" style="width:100%" data-i18n="exportDeadlineBtn">Export deadline (.ics)</button>
+        <div class="divider" style="margin:10px 0"></div>
+        <form class="add-inline" id="addMemberQuickForm" style="border-bottom:none;margin-bottom:0;padding-bottom:0">
+          <input class="input-box" id="quickMemberInput" type="text" data-i18n-placeholder="addMemberPh" placeholder="Or add teammate name..." required />
+          <button class="ghost-btn" type="submit" data-i18n="addBtn">Add</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHEET: NOTIFICATIONS -->
+  <div class="overlay" id="notifSheet" aria-hidden="true">
+    <div class="sheet" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-top">
+        <h3 data-i18n="notifTitle">Reminders</h3>
+        <button class="x-btn" data-close="notifSheet" type="button" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-content" id="notifBody"></div>
+    </div>
+  </div>
+
+  <!-- DUOLINGO-STYLE CELEBRATION OVERLAY -->
+  <div class="celebrate-overlay" id="celebrateOverlay" aria-hidden="true">
+    <canvas id="confettiFx" class="confetti-fx"></canvas>
+    <div class="celebrate-card">
+      <div class="piko-celebrate-wrap" id="pikoCelebrateSvg"></div>
+      <div class="eyebrow" id="celebrateEyebrow">PAKT KEPT</div>
+      <h2 id="celebrateTitle">Task wrapped!</h2>
+      <p class="meta" id="celebrateSub">Your team just moved closer to the finish line.</p>
+      <div class="celebrate-streak">
+        <span id="celebrateStreakVal">5</span>
+        <span class="meta" data-i18n="dayStreak">day streak</span>
+      </div>
+      <button class="primary-full" id="closeCelebrateBtn" type="button" data-i18n="continueBtn">Continue</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

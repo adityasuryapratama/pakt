@@ -1,0 +1,2542 @@
+const STORAGE_KEY = 'pakt_v2';
+
+const AVATAR_STYLES = [
+  { id: 'adventurer', label: 'Illustrated' },
+  { id: 'lorelei', label: 'Editorial' },
+  { id: 'micah', label: 'Playful' },
+  { id: 'notionists', label: 'Minimal' },
+];
+
+const CURATED_SONGS = [
+  { id: 's1', title: 'Backburner', artist: 'NIKI', url: 'https://open.spotify.com/search/NIKI%20Backburner' },
+  { id: 's2', title: 'Pink + White', artist: 'Frank Ocean', url: 'https://open.spotify.com/search/Frank%20Ocean%20Pink%20White' },
+  { id: 's3', title: 'Sofia', artist: 'Clairo', url: 'https://open.spotify.com/search/Clairo%20Sofia' },
+  { id: 's4', title: 'beside you', artist: 'keshi', url: 'https://open.spotify.com/search/keshi%20beside%20you' },
+  { id: 's5', title: 'lofi study beats', artist: 'Spotify Focus', url: 'https://open.spotify.com/search/lofi%20study%20beats' },
+];
+
+function avatarImgUrl(member) {
+  if (member.avatar?.useRealPhoto && member.avatar?.rawPhoto) return member.avatar.rawPhoto;
+  const style = member.avatar?.style || 'adventurer';
+  const seed = encodeURIComponent(member.avatar?.seed || member.name || 'pakt');
+  const bg = (member.avatar?.bg || '#EFECE4').replace('#', '');
+  let url = `https://api.dicebear.com/9.x/${style}/svg?seed=${seed}&backgroundColor=${bg}&radius=18`;
+  if (style === 'adventurer') {
+    if (member.avatar?.glasses) url += '&glassesProbability=100';
+    else url += '&glassesProbability=0';
+    if (member.avatar?.skinHex) url += `&skinColor=${member.avatar.skinHex}`;
+    if (member.avatar?.hairHex) url += `&hairColor=${member.avatar.hairHex}`;
+  } else if (style === 'lorelei') {
+    if (member.avatar?.glasses) url += '&glassesProbability=100';
+  }
+  return url;
+}
+
+/* Smart Selfie → Matching Template Analyzer (no muddy posterize filter!) */
+function analyzeSelfieForTemplate(dataUrl) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      const ctx = c.getContext('2d');
+      const minSide = Math.min(img.width, img.height);
+      ctx.drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, 64, 64);
+      const px = (x, y) => ctx.getImageData(x, y, 1, 1).data;
+      const toHex = (d) => [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, '0')).join('');
+      const skin = px(32, 34);
+      const hair = px(32, 10);
+      const bg = px(4, 4);
+      // Center-crop clean natural photo for optional "Real photo" toggle
+      const sq = document.createElement('canvas');
+      sq.width = 320; sq.height = 320;
+      sq.getContext('2d').drawImage(img, (img.width - minSide) / 2, (img.height - minSide) / 2, minSide, minSide, 0, 0, 320, 320);
+      resolve({
+        skinHex: toHex(skin),
+        hairHex: toHex(hair),
+        bgHex: '#' + toHex([Math.min(248, bg[0] + 55), Math.min(245, bg[1] + 55), Math.min(240, bg[2] + 55)]),
+        rawPhoto: sq.toDataURL('image/jpeg', 0.88),
+      });
+    };
+    img.src = dataUrl;
+  });
+}
+
+/* Gentle Web Audio Lo-fi Chord Preview for Post Audio Toggle */
+let audioCtx = null;
+let playingPostId = null;
+let audioTimer = null;
+
+function stopSongPreview() {
+  clearInterval(audioTimer);
+  audioTimer = null;
+  playingPostId = null;
+  document.querySelectorAll('.sound-fab').forEach((b) => {
+    b.classList.remove('playing');
+    b.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+  });
+}
+
+function playSongPreview(postId) {
+  if (playingPostId === postId) {
+    stopSongPreview();
+    return;
+  }
+  stopSongPreview();
+  playingPostId = postId;
+  const btn = document.querySelector(`[data-toggle-audio="${postId}"]`);
+  if (btn) {
+    btn.classList.add('playing');
+    btn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`;
+  }
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') audioCtx.resume();
+    const chords = [
+      [261.63, 329.63, 392.0], // C
+      [220.0, 261.63, 329.63], // Am
+      [174.61, 220.0, 261.63], // F
+      [196.0, 246.94, 293.66], // G
+    ];
+    let idx = 0;
+    const triggerChord = () => {
+      if (playingPostId !== postId) return;
+      const now = audioCtx.currentTime;
+      chords[idx % chords.length].forEach((freq) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.032, now + 0.18);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + 1.55);
+      });
+      idx += 1;
+    };
+    triggerChord();
+    audioTimer = setInterval(triggerChord, 1600);
+  } catch {
+    // Silent fallback if audio blocked
+  }
+}
+
+const I18N = {
+  en: {
+    filterAll: 'All',
+    filterFollowing: 'Following',
+    filterGroup: 'Groups',
+    followingWord: 'following',
+    followersWord: 'followers',
+    postsWord: 'updates',
+    groupsTitle: 'Groups',
+    newGroup: '+ New',
+    spinBtn: 'Spin',
+    tasksLabel: 'To-do',
+    addTaskPh: 'Add something to the list...',
+    addBtn: 'Add',
+    tasksTitle: 'Today',
+    dayStreak: 'day streak',
+    personalLabel: 'My list',
+    addPersonalPh: 'What are you working on?',
+    dailyReminder: 'Daily nudge',
+    enableBtn: 'Turn on',
+    characterLabel: 'Your character',
+    liveLabel: 'Shows up everywhere',
+    nameLabel: 'Name',
+    skinLabel: 'Skin',
+    hairStyleLabel: 'Hair',
+    hairColorLabel: 'Hair color',
+    outfitLabel: 'Hoodie',
+    moodLabel: 'Mood',
+    accLabel: 'Extras',
+    languageLabel: 'Language',
+    themeLabel: 'Theme',
+    accountSettings: 'Account & security',
+    signOutBtn: 'Sign out',
+    signedInAs: 'Signed in as',
+    currentPass: 'Current password',
+    newPass: 'New password',
+    savePass: 'Update password',
+    passUpdated: 'Password updated',
+    authTagline: 'Track group work, share quick proof, keep your streak.',
+    continueGoogle: 'Continue with Google',
+    continuePhone: 'Continue with phone',
+    orLabel: 'or',
+    emailOrPhonePh: 'Email or phone number',
+    passwordPh: 'Password',
+    continueEmail: 'Continue',
+    skipAuth: 'Just look around',
+    obFocusTitle: 'What are you mostly using this for?',
+    obFocusSub: "We'll tailor your home view to match.",
+    focusGroups: 'Group projects',
+    focusGroupsSub: "Split tasks fairly & see who's moving",
+    focusStudy: 'Daily study',
+    focusStudySub: 'Stay consistent with quick proof logs',
+    focusExams: 'Exam prep',
+    focusExamsSub: 'Deadlines synced straight to calendar',
+    focusSide: 'Side projects',
+    focusSideSub: "Share what you're building with friends",
+    nextBtn: 'Next',
+    obCharTitle: 'Make your character',
+    obCharSub: 'Your friends see this on the feed and in your groups.',
+    startBtn: "Let's go",
+    editCharBtn: 'Edit character',
+    settingsBtn: 'Settings',
+    myUpdatesTab: 'Updates',
+    repostsTab: 'Reposts',
+    bioLabel: 'Bio',
+    doneBtn: 'Done',
+    tagFriendsLabel: 'Tag friends',
+    commentsTitle: 'Comments',
+    commentPh: 'Drop a comment...',
+    sendBtn: 'Send',
+    repostedLabel: 'You reposted',
+    noComments: 'No comments yet.',
+    emptyProfilePosts: 'No updates posted yet.',
+    emptyReposts: 'Nothing reposted yet.',
+    continueBtn: 'Continue',
+    pikoDoneTitle: 'Pact kept!',
+    pikoDoneSub: 'Your group just moved closer to done.',
+    pikoAllDoneTitle: 'Project wrapped!',
+    pikoAllDoneSub: 'Every single task is done. Take a breather.',
+    pikoPostTitle: 'Update dropped!',
+    pikoPostSub: 'Proof is live and your streak is safe.',
+    splashTag: 'Promises you actually keep.',
+    replayIntro: 'Replay intro',
+    privateTab: 'Private',
+    musicLabel: 'Soundtrack (Spotify)',
+    privacyLabel: 'Visibility',
+    defaultPrivacy: 'Default privacy',
+    visPublic: 'Public',
+    visFollowers: 'Followers',
+    visPrivate: 'Private',
+    styleLabel: 'Art style',
+    bgLabel: 'Backdrop',
+    shuffleBtn: 'Shuffle',
+    tapToEnter: 'Tap anywhere',
+    glassesOpt: 'Glasses',
+    hatOpt: 'New look',
+    useRealPhoto: 'Real photo',
+    matchedSelfieMsg: 'Matched your skin & hair tones to template. Toggle glasses below!',
+    takeSelfieBtn: 'Take selfie',
+    fromGalleryBtn: 'Gallery',
+    cancelBtn: 'Cancel',
+    selfieCreated: 'Portrait updated',
+    allMonths: 'All',
+    spotifyConnected: 'Connected',
+    spotifyConnect: 'Connect ›',
+    emptyPrivate: 'No private updates yet.',
+    drag3DHint: 'Drag to spin 360°',
+    inviteBtn: 'Invite',
+    inviteTitle: 'Invite your group',
+    inviteSub: 'Share one link — teammates can see tasks right away before signing up.',
+    copyBtn: 'Copy',
+    copiedToast: 'Invite link copied',
+    shareWaBtn: 'Send to WhatsApp',
+    exportDeadlineBtn: 'Export deadline (.ics)',
+    addMemberPh: 'Or add teammate name...',
+    memberAdded: 'Teammate added',
+    nudgeBtn: 'Nudge',
+    nudgeSent: 'Gentle nudge sent',
+    crossGroupLabel: 'Across your groups',
+    openTasksSuffix: 'open task(s) waiting',
+    taskRemoved: 'Task removed',
+    planBtn: 'Auto-split',
+    planTitle: 'Turn brief into tasks',
+    planSub: "Paste your assignment brief or upload a PDF/TXT. We'll draft tasks with effort weights and assign them fairly in one tap.",
+    uploadBriefBtn: 'Upload PDF / TXT',
+    sampleBriefBtn: 'Use sample brief',
+    briefPh: 'Paste instructions, chapters (Ch 1, Ch 2...), or bullet points here...',
+    generatePlanBtn: 'Suggest tasks & weights',
+    suggestedPlan: 'Suggested plan',
+    applyAndSpinBtn: 'Add tasks & Fair Spin All',
+    fairSpinSub: 'Assigns every task across teammates at once, balanced by effort weight (Light / Medium / Heavy).',
+    spinAllNow: 'Spin all fairly',
+    orSingleSpin: 'Or spin one task',
+    fairSpinDoneTitle: 'Fairly split!',
+    fairSpinDoneSub: 'Everyone got a balanced load. Let’s build.',
+    resetDemo: 'Reset workspace',
+    navFeed: 'Feed',
+    navGroups: 'Groups',
+    navTasks: 'Today',
+    navYou: 'You',
+    postSheetTitle: 'Drop an update',
+    whichTask: 'For',
+    camPrompt: 'Show what you just got done',
+    openCam: 'Camera',
+    snapBtn: 'Snap',
+    uploadBtn: 'Photos',
+    retakeBtn: 'Retake',
+    noteLabel: 'Quick note',
+    notePh: 'e.g. finally got the charts to make sense',
+    linkLabel: 'Link (optional)',
+    postSubmit: 'Post & keep streak',
+    spinTitle: 'Let the wheel pick',
+    spinGo: 'Spin',
+    newGroupTitle: 'Start a group',
+    groupNameLabel: 'Project name',
+    courseLabel: 'Class / tag',
+    dueLabel: 'Due date',
+    membersLabel: 'Friends (comma separated)',
+    createGroupBtn: 'Create',
+    notifTitle: 'Activity',
+    follow: 'Follow',
+    followingBtn: 'Following',
+    cheer: 'Nice',
+    unassigned: 'Open',
+    duePrefix: 'Due',
+    gcal: 'Add to Cal',
+    stTodo: 'Up next',
+    stDoing: 'Doing',
+    stStuck: 'Stuck',
+    stDone: 'Done',
+    proofBtn: '+ Post proof',
+    notifDefault: 'Off',
+    notifGranted: 'Daily at',
+    notifDenied: 'Blocked in browser',
+    emptyFeed: 'Quiet here. Drop the first update.',
+    postedToast: 'Posted — streak alive',
+    groupCreated: 'Group added',
+    icsDownloaded: 'Saved to calendar',
+    camFallback: 'Tap Photos to use your phone camera',
+    resetToast: 'Workspace reset',
+    moodLabels: { auto: 'Auto (workload)', calm: 'Chill', smile: 'Good', focus: 'Locked in', tired: 'Sleepy', burnout: 'Burnout' },
+    autoMoodNote: 'Expression updates automatically from your workload.',
+    hairLabels: { short: 'Short', wavy: 'Wavy', bob: 'Bob', bun: 'Bun', curly: 'Curly' },
+    accLabels: { none: 'None', glasses: 'Glasses', headphones: 'Headset', cap: 'Cap' },
+  },
+  id: {
+    filterAll: 'Semua',
+    filterFollowing: 'Mengikuti',
+    filterGroup: 'Grup',
+    followingWord: 'mengikuti',
+    followersWord: 'pengikut',
+    postsWord: 'update',
+    groupsTitle: 'Grup',
+    newGroup: '+ Baru',
+    spinBtn: 'Undi',
+    tasksLabel: 'Daftar tugas',
+    addTaskPh: 'Tambah bagian tugas...',
+    addBtn: 'Tambah',
+    tasksTitle: 'Hari ini',
+    dayStreak: 'hari streak',
+    personalLabel: 'Punyaku',
+    addPersonalPh: 'Lagi mau ngerjain apa?',
+    dailyReminder: 'Pengingat harian',
+    enableBtn: 'Aktifkan',
+    characterLabel: 'Karakter kamu',
+    liveLabel: 'Langsung kelihatan di grup',
+    nameLabel: 'Nama',
+    skinLabel: 'Kulit',
+    hairStyleLabel: 'Rambut',
+    hairColorLabel: 'Warna rambut',
+    outfitLabel: 'Outfit',
+    moodLabel: 'Mood',
+    accLabel: 'Aksesori',
+    languageLabel: 'Bahasa',
+    themeLabel: 'Tema',
+    accountSettings: 'Akun & keamanan',
+    signOutBtn: 'Keluar',
+    signedInAs: 'Masuk sebagai',
+    currentPass: 'Password saat ini',
+    newPass: 'Password baru',
+    savePass: 'Simpan password',
+    passUpdated: 'Password diperbarui',
+    authTagline: 'Bagi tugas kelompok, drop bukti singkat, jaga streak.',
+    continueGoogle: 'Lanjut dengan Google',
+    continuePhone: 'Lanjut dengan nomor HP',
+    orLabel: 'atau',
+    emailOrPhonePh: 'Email atau nomor HP',
+    passwordPh: 'Password',
+    continueEmail: 'Lanjut',
+    skipAuth: 'Lihat-lihat dulu',
+    obFocusTitle: 'Utamanya mau dipakai buat apa?',
+    obFocusSub: 'Tampilan awal bakal kami sesuaikan.',
+    focusGroups: 'Tugas kelompok',
+    focusGroupsSub: 'Bagi tugas adil & lihat progres teman',
+    focusStudy: 'Belajar harian',
+    focusStudySub: 'Konsisten lewat bukti singkat',
+    focusExams: 'Persiapan ujian',
+    focusExamsSub: 'Deadline langsung masuk kalender',
+    focusSide: 'Proyek sampingan',
+    focusSideSub: 'Bagiin progres ke teman-teman',
+    nextBtn: 'Lanjut',
+    obCharTitle: 'Bikin karaktermu',
+    obCharSub: 'Bakal muncul di feed & ruang kelompok.',
+    startBtn: 'Mulai',
+    editCharBtn: 'Edit karakter',
+    settingsBtn: 'Pengaturan',
+    myUpdatesTab: 'Update',
+    repostsTab: 'Repost',
+    bioLabel: 'Bio',
+    doneBtn: 'Selesai',
+    tagFriendsLabel: 'Tag teman',
+    commentsTitle: 'Komentar',
+    commentPh: 'Tulis komentar...',
+    sendBtn: 'Kirim',
+    repostedLabel: 'Kamu repost',
+    noComments: 'Belum ada komentar.',
+    emptyProfilePosts: 'Belum ada update.',
+    emptyReposts: 'Belum ada repost.',
+    continueBtn: 'Lanjut',
+    pikoDoneTitle: 'Mantap, beres!',
+    pikoDoneSub: 'Tim kamu makin dekat ke garis finish.',
+    pikoAllDoneTitle: 'Proyek kelar!',
+    pikoAllDoneSub: 'Semua tugas selesai. Waktunya istirahat.',
+    pikoPostTitle: 'Update terkirim!',
+    pikoPostSub: 'Bukti sudah live dan streak kamu aman.',
+    splashTag: 'Janji kecil yang beneran dijalanin.',
+    replayIntro: 'Putar ulang intro',
+    privateTab: 'Privat',
+    musicLabel: 'Lagu (Spotify)',
+    privacyLabel: 'Visibilitas',
+    defaultPrivacy: 'Privasi default',
+    visPublic: 'Publik',
+    visFollowers: 'Pengikut',
+    visPrivate: 'Privat',
+    styleLabel: 'Gaya karakter',
+    bgLabel: 'Latar',
+    shuffleBtn: 'Acak',
+    tapToEnter: 'Ketuk di mana saja',
+    glassesOpt: 'Kacamata',
+    hatOpt: 'Ganti gaya',
+    useRealPhoto: 'Foto asli',
+    matchedSelfieMsg: 'Warna kulit & rambut disesuaikan ke template. Atur kacamata di bawah!',
+    takeSelfieBtn: 'Foto langsung',
+    fromGalleryBtn: 'Galeri',
+    cancelBtn: 'Batal',
+    selfieCreated: 'Potret diperbarui',
+    allMonths: 'Semua',
+    spotifyConnected: 'Terhubung',
+    spotifyConnect: 'Hubungkan ›',
+    emptyPrivate: 'Belum ada catatan privat.',
+    drag3DHint: 'Geser untuk putar 360°',
+    inviteBtn: 'Undang',
+    inviteTitle: 'Undang teman kelompok',
+    inviteSub: 'Bagikan 1 link — teman langsung bisa lihat tugas sebelum daftar.',
+    copyBtn: 'Salin',
+    copiedToast: 'Link undangan disalin',
+    shareWaBtn: 'Kirim ke WhatsApp',
+    exportDeadlineBtn: 'Simpan deadline (.ics)',
+    addMemberPh: 'Atau tambah nama teman...',
+    memberAdded: 'Teman ditambahkan',
+    nudgeBtn: 'Colek',
+    nudgeSent: 'Colekan lembut terkirim',
+    crossGroupLabel: 'Dari semua grupmu',
+    openTasksSuffix: 'tugas masih menunggu',
+    taskRemoved: 'Tugas dihapus',
+    planBtn: 'Bagi otomatis',
+    planTitle: 'Ubah brief jadi daftar tugas',
+    planSub: 'Tempel deskripsi tugas atau upload PDF/TXT. Sistem merinci tugas, bobot kerja, dan membaginya adil dalam sekali putar.',
+    uploadBriefBtn: 'Upload PDF / TXT',
+    sampleBriefBtn: 'Pakai contoh brief',
+    briefPh: 'Tempel instruksi tugas, daftar bab (Bab 1, Bab 2...), atau poin-poin di sini...',
+    generatePlanBtn: 'Sarankan tugas & bobot',
+    suggestedPlan: 'Saran pembagian',
+    applyAndSpinBtn: 'Tambah & Spin Semua Adil',
+    fairSpinSub: 'Membagi semua tugas sekaligus ke seluruh anggota secara seimbang berdasarkan bobot (Ringan / Sedang / Berat).',
+    spinAllNow: 'Spin semua sekaligus',
+    orSingleSpin: 'Atau spin 1 tugas saja',
+    fairSpinDoneTitle: 'Terbagi adil!',
+    fairSpinDoneSub: 'Beban kerja semua anggota seimbang. Gas mulai!',
+    resetDemo: 'Reset tampilan',
+    navFeed: 'Feed',
+    navGroups: 'Grup',
+    navTasks: 'Hari ini',
+    navYou: 'Kamu',
+    postSheetTitle: 'Drop progres',
+    whichTask: 'Bagian',
+    camPrompt: 'Fotoin dikit hasil yang baru kelar',
+    openCam: 'Kamera',
+    snapBtn: 'Jepret',
+    uploadBtn: 'Galeri',
+    retakeBtn: 'Ulang',
+    noteLabel: 'Cerita singkat',
+    notePh: 'mis. akhirnya grafiknya masuk akal',
+    linkLabel: 'Link (opsional)',
+    postSubmit: 'Post & jaga streak',
+    spinTitle: 'Biar roda yang milih',
+    spinGo: 'Putar',
+    newGroupTitle: 'Bikin grup baru',
+    groupNameLabel: 'Nama proyek',
+    courseLabel: 'Matkul / tag',
+    dueLabel: 'Deadline',
+    membersLabel: 'Teman (pisah koma)',
+    createGroupBtn: 'Buat',
+    notifTitle: 'Aktivitas',
+    follow: 'Ikuti',
+    followingBtn: 'Mengikuti',
+    cheer: 'Keren',
+    unassigned: 'Kosong',
+    duePrefix: 'Deadline',
+    gcal: 'Ke Kalender',
+    stTodo: 'Nanti',
+    stDoing: 'Jalan',
+    stStuck: 'Macet',
+    stDone: 'Beres',
+    proofBtn: '+ Drop bukti',
+    notifDefault: 'Mati',
+    notifGranted: 'Tiap jam',
+    notifDenied: 'Diblokir browser',
+    emptyFeed: 'Masih sepi nih. Drop update pertama yuk.',
+    postedToast: 'Ke-post — streak aman',
+    groupCreated: 'Grup dibuat',
+    icsDownloaded: 'Disimpan ke kalender',
+    camFallback: 'Tekan Galeri buat buka kamera HP',
+    resetToast: 'Tampilan direset',
+    moodLabels: { auto: 'Auto (beban tugas)', calm: 'Santai', smile: 'Aman', focus: 'Fokus', tired: 'Ngantuk', burnout: 'Burnout' },
+    autoMoodNote: 'Ekspresi wajah berubah otomatis mengikuti beban tugasmu.',
+    hairLabels: { short: 'Pendek', wavy: 'Wavy', bob: 'Bob', bun: 'Cepol', curly: 'Keriting' },
+    accLabels: { none: 'Polos', glasses: 'Kacamata', headphones: 'Headset', cap: 'Topi' },
+  },
+};
+
+const SKINS = ['#F7D5BA', '#EAB996', '#D2976E', '#A86E4A', '#73482E'];
+const HAIR_COLORS = ['#1E1D1B', '#4A3122', '#7E5134', '#B7966C', '#4B5563'];
+const SHIRTS = ['#262624', '#4B5D73', '#4E6B5C', '#935648', '#C9C4B8', '#E54D2E'];
+const BACKDROPS = ['#EFECE4', '#E8EFEA', '#E8ECF2', '#F3E9E6', '#ECE8F0'];
+const HAIR_STYLES = ['short', 'wavy', 'bob', 'bun', 'curly'];
+const MOODS = ['auto', 'calm', 'smile', 'focus', 'tired', 'burnout'];
+const ACCESSORIES = ['none', 'glasses', 'headphones', 'cap'];
+
+const DEFAULT_STATE = {
+  lang: 'en',
+  theme: 'light',
+  defaultPrivacy: 'public',
+  spotifyConnected: false,
+  selectedProfileMonth: 'all',
+  signedIn: true,
+  onboarded: true,
+  focus: 'groups',
+  accountEmail: 'raka@campus.edu',
+  userId: 'u_me',
+  streak: 4,
+  postedToday: false,
+  followersCount: 14,
+  reminderTime: '20:00',
+  activeTab: 'feed',
+  activeProfileTab: 'posts',
+  activeGroupId: 'g1',
+  feedFilter: 'all',
+  bio: 'Wrapping up studio week. Always down for coffee.',
+  members: [
+    {
+      id: 'u_me', name: 'Raka', handle: '@raka', following: true,
+      avatar: { skin: '#EAB996', hair: 'short', hairColor: '#1E1D1B', shirt: '#262624', mood: 'focus', acc: 'glasses', bg: '#E8ECF2' },
+    },
+    {
+      id: 'u_nisa', name: 'Nisa', handle: '@nisa', following: true,
+      avatar: { skin: '#F7D5BA', hair: 'bob', hairColor: '#4A3122', shirt: '#4E6B5C', mood: 'smile', acc: 'none', bg: '#E8EFEA' },
+    },
+    {
+      id: 'u_bima', name: 'Bima', handle: '@bima', following: true,
+      avatar: { skin: '#D2976E', hair: 'curly', hairColor: '#1E1D1B', shirt: '#4B5D73', mood: 'calm', acc: 'headphones', bg: '#EFECE4' },
+    },
+    {
+      id: 'u_sela', name: 'Sela', handle: '@sela', following: false,
+      avatar: { skin: '#F7D5BA', hair: 'bun', hairColor: '#1E1D1B', shirt: '#C9C4B8', mood: 'tired', acc: 'glasses', bg: '#ECE8F0' },
+    },
+    {
+      id: 'u_dimas', name: 'Dimas', handle: '@dimas', following: false,
+      avatar: { skin: '#EAB996', hair: 'wavy', hairColor: '#4A3122', shirt: '#935648', mood: 'calm', acc: 'cap', bg: '#F3E9E6' },
+    },
+    {
+      id: 'u_hana', name: 'Hana', handle: '@hana', following: true,
+      avatar: { skin: '#F7D5BA', hair: 'wavy', hairColor: '#1E1D1B', shirt: '#4B5D73', mood: 'smile', acc: 'none', bg: '#E8ECF2' },
+    },
+    {
+      id: 'u_leo', name: 'Leo', handle: '@leo', following: false,
+      avatar: { skin: '#D2976E', hair: 'short', hairColor: '#4A3122', shirt: '#E54D2E', mood: 'focus', acc: 'cap', bg: '#F3E9E6' },
+    },
+  ],
+  groups: [
+    {
+      id: 'g1',
+      name: 'Studio Project',
+      course: 'DES301',
+      due: '2027-01-14',
+      memberIds: ['u_me', 'u_nisa', 'u_bima', 'u_sela', 'u_dimas'],
+      tasks: [
+        { id: 't1', title: 'Summarize 5 student interviews', ownerId: 'u_nisa', status: 'done', due: '2027-01-04T19:00' },
+        { id: 't2', title: 'Low-fi screen sketches', ownerId: 'u_bima', status: 'done', due: '2027-01-06T20:00' },
+        { id: 't3', title: 'Polish final critique deck', ownerId: 'u_me', status: 'doing', due: '2027-01-09T21:00' },
+        { id: 't4', title: 'Write 2-min demo intro', ownerId: null, status: 'todo', due: '2027-01-12T18:00' },
+        { id: 't5', title: 'Rehearse Q&A slides', ownerId: null, status: 'todo', due: '2027-01-13T19:00' },
+      ],
+    },
+    {
+      id: 'g2',
+      name: 'Algo Lab',
+      course: 'CS204',
+      due: '2027-01-19',
+      memberIds: ['u_me', 'u_hana', 'u_leo'],
+      tasks: [
+        { id: 't21', title: 'Run runtime benchmark graphs', ownerId: 'u_hana', status: 'done', due: '2027-01-10T20:00' },
+        { id: 't22', title: 'Draft complexity analysis', ownerId: 'u_leo', status: 'stuck', due: '2027-01-14T22:00' },
+        { id: 't23', title: 'Clean & submit final PDF', ownerId: null, status: 'todo', due: '2027-01-18T18:00' },
+      ],
+    },
+    {
+      id: 'g3',
+      name: 'Macro Essay',
+      course: 'ECON201',
+      due: '2027-01-25',
+      memberIds: ['u_me', 'u_nisa', 'u_leo'],
+      tasks: [
+        { id: 't31', title: 'Pull 2020–2025 CPI tables', ownerId: 'u_nisa', status: 'doing', due: '2027-01-15T17:00' },
+        { id: 't32', title: 'Write intro & thesis', ownerId: null, status: 'todo', due: '2027-01-20T19:00' },
+      ],
+    },
+  ],
+  personalTasks: [
+    { id: 'pt1', title: 'Read chapter 4 before lecture', done: false, due: '2026-12-27T20:00' },
+    { id: 'pt2', title: 'Review Figma flow with Nisa', done: false, due: '2026-12-28T14:00' },
+    { id: 'pt3', title: 'Clean up midterm notes', done: true, due: '2026-12-26T19:00' },
+  ],
+  posts: [
+    {
+      id: 'p1',
+      authorId: 'u_nisa',
+      groupId: 'g1',
+      taskTitle: 'Summarize 5 student interviews',
+      caption: 'Wrapped all 5 notes. Honestly relieved we did this early instead of scrambling at 1am.',
+      imageData: null,
+      link: 'https://docs.google.com',
+      timeLabel: '2h',
+      month: 'Dec 2026',
+      visibility: 'public',
+      song: { title: 'Backburner', artist: 'NIKI', url: 'https://open.spotify.com/search/NIKI%20Backburner' },
+      taggedIds: ['u_me', 'u_bima'],
+      likes: 6,
+      liked: true,
+      reposts: 2,
+      reposted: false,
+      comments: [
+        { id: 'c1', authorId: 'u_bima', text: 'Huge save, thank you 🙏', time: '1h' },
+        { id: 'c2', authorId: 'u_me', text: 'Using this for the slide deck tonight!', time: '42m' },
+      ],
+    },
+    {
+      id: 'p2',
+      authorId: 'u_hana',
+      groupId: 'g2',
+      taskTitle: 'Run runtime benchmark graphs',
+      caption: 'Locked in for 90 mins straight — charts finally look clean enough to put on the deck.',
+      imageData: null,
+      link: '',
+      timeLabel: '4h',
+      month: 'Dec 2026',
+      visibility: 'followers',
+      song: { title: 'Pink + White', artist: 'Frank Ocean', url: 'https://open.spotify.com/search/Frank%20Ocean%20Pink%20White' },
+      taggedIds: ['u_leo'],
+      likes: 5,
+      liked: false,
+      reposts: 1,
+      reposted: true,
+      comments: [
+        { id: 'c3', authorId: 'u_leo', text: 'Cleaner than mine ngl', time: '2h' },
+      ],
+    },
+    {
+      id: 'p3',
+      authorId: 'u_me',
+      groupId: null,
+      taskTitle: 'Midterm study outline',
+      caption: 'Mapped out every chapter before break so January hurts less.',
+      imageData: null,
+      link: '',
+      timeLabel: 'Nov 18',
+      month: 'Nov 2026',
+      visibility: 'public',
+      song: { title: 'lofi study beats', artist: 'Spotify Focus', url: 'https://open.spotify.com/search/lofi%20study%20beats' },
+      taggedIds: [],
+      likes: 4,
+      liked: false,
+      reposts: 0,
+      reposted: false,
+      comments: [],
+    },
+    {
+      id: 'p4',
+      authorId: 'u_me',
+      groupId: null,
+      taskTitle: 'Private reflection note',
+      caption: 'Felt behind this week, taking it one small task at a time.',
+      imageData: null,
+      link: '',
+      timeLabel: 'Oct 29',
+      month: 'Oct 2026',
+      visibility: 'private',
+      song: { title: 'beside you', artist: 'keshi', url: 'https://open.spotify.com/search/keshi%20beside%20you' },
+      taggedIds: [],
+      likes: 0,
+      liked: false,
+      reposts: 0,
+      reposted: false,
+      comments: [],
+    },
+  ],
+  notifications: [
+    { id: 'n1', text: 'Leo got stuck on "Draft complexity analysis" in Algo Lab.', time: '1h' },
+    { id: 'n2', text: 'Studio Project deadline is coming up on Jan 14.', time: 'Today' },
+  ],
+};
+
+function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? { ...clone(DEFAULT_STATE), ...JSON.parse(raw) } : clone(DEFAULT_STATE);
+  } catch {
+    return clone(DEFAULT_STATE);
+  }
+}
+
+let state = loadState();
+let capturedImg = null;
+let camStream = null;
+let wheelAngle = 0;
+let spinning = false;
+let svgSeq = 0;
+let activeCommentPostId = null;
+let selectedTagIds = [];
+let selectedPostPrivacy = 'public';
+let lastRawSelfie = null;
+let selectedSelfieFilter = 'ink';
+let selfieStream = null;
+let activeGroupTaskFilter = 'all';
+let lastTapTime = 0;
+let pendingPlanTasks = [];
+
+function stopSelfieCam() {
+  if (selfieStream) {
+    selfieStream.getTracks().forEach((tr) => tr.stop());
+    selfieStream = null;
+  }
+  const vid = document.getElementById('selfieVideo');
+  if (vid) vid.srcObject = null;
+  const wrap = document.getElementById('selfieLiveWrap');
+  if (wrap) wrap.style.display = 'none';
+}
+
+const t = (key) => (I18N[state.lang] && I18N[state.lang][key]) || I18N.en[key] || key;
+const save = () => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    toast(state.lang === 'id' ? 'Penyimpanan penuh — hapus beberapa foto lama' : 'Storage full — try smaller photos');
+  }
+};
+const getMember = (id) => state.members.find((m) => m.id === id) || state.members[0];
+const getMe = () => getMember(state.userId);
+const getGroup = () => state.groups.find((g) => g.id === state.activeGroupId) || state.groups[0];
+
+function esc(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toast._id);
+  toast._id = setTimeout(() => el.classList.remove('show'), 2200);
+}
+
+function applyI18n() {
+  document.documentElement.lang = state.lang;
+  document.getElementById('quickLangBtn').textContent = state.lang.toUpperCase();
+  document.querySelectorAll('[data-i18n]').forEach((el) => {
+    el.textContent = t(el.dataset.i18n);
+  });
+  document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+    el.placeholder = t(el.dataset.i18nPlaceholder);
+  });
+  document.querySelectorAll('[data-set-lang]').forEach((el) => {
+    el.classList.toggle('active', el.dataset.setLang === state.lang);
+  });
+}
+
+/* Smart Brief Parser (Text/TXT/PDF fallback) → Drafts weighted tasks with scope notes */
+function guessWeight(title) {
+  const s = title.toLowerCase();
+  if (/bab 2|bab 3|bab 4|chapter 2|chapter 3|analysis|analisis|prototype|build|implement|research|riset|data|coding|survey|wawancara|interview|essay|report|laporan/.test(s)) {
+    return { level: 'heavy', pts: 3, label: state.lang === 'id' ? 'Berat · 3' : 'Heavy · 3', cls: 'w-heavy' };
+  }
+  if (/slide|deck|design|desain|intro|bab 1|chapter 1|summary|ringkas|review|edit|test|demo|script|naskah/.test(s)) {
+    return { level: 'med', pts: 2, label: state.lang === 'id' ? 'Sedang · 2' : 'Med · 2', cls: 'w-med' };
+  }
+  return { level: 'light', pts: 1, label: state.lang === 'id' ? 'Ringan · 1' : 'Light · 1', cls: 'w-light' };
+}
+
+function parseBriefToTasks(rawText) {
+  const lines = rawText
+    .split(/\r?\n|(?:\s*[•–]\s+)/)
+    .map((l) => l.replace(/^(\d+[\.\)]\s*|[-*]\s*)/, '').trim())
+    .filter((l) => l.length >= 6);
+
+  const unique = [];
+  const seen = new Set();
+  lines.forEach((l) => {
+    const clean = l.replace(/\.$/, '').slice(0, 72);
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      const w = guessWeight(clean);
+      const note = w.level === 'heavy'
+        ? (state.lang === 'id' ? 'Kerjakan inti & data pendukung; koordinasi sebelum final.' : 'Own core section & supporting data; sync before finalizing.')
+        : w.level === 'med'
+          ? (state.lang === 'id' ? 'Rapikan alur & visual sesuai hasil bagian utama.' : 'Draft structure & visuals aligned with core sections.')
+          : (state.lang === 'id' ? 'Cek format akhir, link, dan kesiapan kumpul.' : 'Double-check formatting, links & submission readiness.');
+      unique.push({ title: clean, pts: w.pts, level: w.level, note });
+    }
+  });
+  return unique.slice(0, 8);
+}
+
+/* Greedy Weighted Fair Spin All (assigns heaviest tasks first to lowest-load member!) */
+function runFairSpinAll(group) {
+  const members = [...group.memberIds];
+  if (!members.length || !group.tasks.length) return {};
+
+  const load = {};
+  const buckets = {};
+  members.forEach((id) => { load[id] = 0; buckets[id] = []; });
+
+  // Shuffle tasks slightly within same weight so each spin feels fresh & fair
+  const sorted = [...group.tasks].sort((a, b) => ((b.pts || 2) - (a.pts || 2)) || (Math.random() - 0.5));
+  sorted.forEach((tk) => {
+    // Pick member with lowest current load (break ties randomly)
+    const minLoad = Math.min(...members.map((id) => load[id]));
+    const candidates = members.filter((id) => load[id] === minLoad);
+    const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+    tk.ownerId = chosen;
+    if (tk.status === 'todo') tk.status = 'doing';
+    load[chosen] += tk.pts || 2;
+    buckets[chosen].push(tk);
+  });
+
+  return { load, buckets };
+}
+
+function renderFairSummary(group) {
+  const el = document.getElementById('fairSpinResultList');
+  if (!el) return;
+  el.innerHTML = group.memberIds
+    .map((id) => {
+      const m = getMember(id);
+      const tasks = group.tasks.filter((tk) => tk.ownerId === id);
+      const pts = tasks.reduce((s, tk) => s + (tk.pts || 2), 0);
+      const names = tasks.length ? tasks.map((tk) => tk.title).join(', ') : '—';
+      return `<div class="fair-member-row">
+                <div style="min-width:0">
+                  <div class="plan-card-title">${esc(m.name)}</div>
+                  <div class="fair-member-tasks">${esc(names)}</div>
+                </div>
+                <span class="fair-pts-badge">${pts} pts</span>
+              </div>`;
+    })
+    .join('');
+}
+
+function renderPlanPreview() {
+  const wrap = document.getElementById('planPreviewWrap');
+  const list = document.getElementById('planPreviewList');
+  if (!pendingPlanTasks.length) { wrap.style.display = 'none'; return; }
+  wrap.style.display = 'block';
+  const total = pendingPlanTasks.reduce((s, x) => s + x.pts, 0);
+  document.getElementById('planTotalPts').textContent = `${total} pts`;
+  list.innerHTML = pendingPlanTasks
+    .map((tk) => {
+      const cls = tk.level === 'heavy' ? 'w-heavy' : tk.level === 'med' ? 'w-med' : 'w-light';
+      const lbl = tk.level === 'heavy' ? 'Heavy · 3' : tk.level === 'med' ? 'Med · 2' : 'Light · 1';
+      return `<div class="plan-card">
+                <div class="plan-card-top">
+                  <span class="plan-card-title">${esc(tk.title)}</span>
+                  <span class="weight-pill ${cls}">${lbl}</span>
+                </div>
+                <div class="plan-desc">${esc(tk.note)}</div>
+              </div>`;
+    })
+    .join('');
+}
+
+/* Brand Mascot: Piko — Cute Ember Shiba / Red-Panda Pocket Buddy */
+function pikoSVG(mood = 'idle') {
+  const id = `pk_${Math.random().toString(36).slice(2, 7)}`;
+  const earTiltL = mood === 'worried' ? 'rotate(-20 30 30)' : '';
+  const earTiltR = mood === 'worried' ? 'rotate(20 70 30)' : '';
+  const furMain = mood === 'worried' ? '#D1896E' : '#E86A3C';
+  const furDark = mood === 'worried' ? '#A8674E' : '#C44721';
+
+  let eyes = `
+    <g class="av-eyes">
+      <ellipse cx="38" cy="52" rx="4.4" ry="4.8" fill="#1F1916"/>
+      <circle cx="39.5" cy="50.2" r="1.6" fill="#fff"/>
+      <circle cx="36.8" cy="53.5" r="0.8" fill="#fff" opacity="0.7"/>
+      <ellipse cx="62" cy="52" rx="4.4" ry="4.8" fill="#1F1916"/>
+      <circle cx="63.5" cy="50.2" r="1.6" fill="#fff"/>
+      <circle cx="60.8" cy="53.5" r="0.8" fill="#fff" opacity="0.7"/>
+    </g>`;
+  let mouth = `<path d="M46 61 Q50 64.5 54 61" fill="none" stroke="#1F1916" stroke-width="2.1" stroke-linecap="round"/>`;
+  let extras = '';
+
+  if (mood === 'happy') {
+    eyes = `
+      <path d="M33 53 Q38 46.5 43 53" fill="none" stroke="#1F1916" stroke-width="3" stroke-linecap="round"/>
+      <path d="M57 53 Q62 46.5 67 53" fill="none" stroke="#1F1916" stroke-width="3" stroke-linecap="round"/>`;
+    mouth = `<path d="M44 60 Q50 69 56 60 Z" fill="#1F1916"/><ellipse cx="50" cy="64" rx="3.4" ry="1.8" fill="#FF8C8C"/>`;
+    extras = `
+      <path d="M12 24 L14 18 L16 24 L22 26 L16 28 L14 34 L12 28 L6 26 Z" fill="#FFB347"/>
+      <path d="M84 20 L85.5 15 L87 20 L92 21.5 L87 23 L85.5 28 L84 23 L79 21.5 Z" fill="#FFB347"/>`;
+  } else if (mood === 'worried') {
+    eyes = `
+      <circle cx="38" cy="54" r="3.8" fill="#1F1916"/>
+      <circle cx="39.2" cy="52.7" r="1.2" fill="#fff"/>
+      <circle cx="62" cy="54" r="3.8" fill="#1F1916"/>
+      <circle cx="63.2" cy="52.7" r="1.2" fill="#fff"/>
+      <line x1="32" y1="45" x2="41" y2="48" stroke="#1F1916" stroke-width="2.2" stroke-linecap="round"/>
+      <line x1="68" y1="45" x2="59" y2="48" stroke="#1F1916" stroke-width="2.2" stroke-linecap="round"/>`;
+    mouth = `<path d="M46 63 Q50 60 54 63" fill="none" stroke="#1F1916" stroke-width="2.1" stroke-linecap="round"/>`;
+    extras = `<path d="M77 41 Q82 47 77 51 Q72 47 77 41 Z" fill="#7EC8E3"/>`;
+  }
+
+  return `
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="${id}" cx="45%" cy="32%" r="72%">
+          <stop offset="0%" stop-color="#FF9B6B"/>
+          <stop offset="55%" stop-color="${furMain}"/>
+          <stop offset="100%" stop-color="${furDark}"/>
+        </radialGradient>
+      </defs>
+      ${extras}
+      <!-- Soft shadow -->
+      <ellipse cx="50" cy="91" rx="22" ry="4.5" fill="rgba(0,0,0,0.12)"/>
+      <!-- Fluffy swishing tail -->
+      <g class="piko-tail">
+        <path d="M70 76 Q90 70 86 52 Q78 52 72 64 Z" fill="url(#${id})"/>
+        <ellipse cx="83.5" cy="54" rx="4.5" ry="3.5" fill="#FFF7EC"/>
+      </g>
+      <!-- Pointy cute ears -->
+      <g transform="${earTiltL}">
+        <path d="M21 44 L23 14 L44 30 Z" fill="url(#${id})"/>
+        <path d="M26 39 L27 21 L39 31 Z" fill="#FFE0D1"/>
+      </g>
+      <g transform="${earTiltR}">
+        <path d="M79 44 L77 14 L56 30 Z" fill="url(#${id})"/>
+        <path d="M74 39 L73 21 L61 31 Z" fill="#FFE0D1"/>
+      </g>
+      <!-- Little body -->
+      <ellipse cx="50" cy="77" rx="20" ry="13" fill="url(#${id})"/>
+      <ellipse cx="50" cy="79" rx="11" ry="8.5" fill="#FFF7EC"/>
+      <!-- Little paws -->
+      <ellipse cx="38" cy="87" rx="6.5" ry="4" fill="#FFF7EC"/>
+      <ellipse cx="62" cy="87" rx="6.5" ry="4" fill="#FFF7EC"/>
+      <!-- Fluffy head -->
+      <ellipse cx="50" cy="51" rx="30" ry="26" fill="url(#${id})"/>
+      <!-- Cream cheek / muzzle mask -->
+      <path d="M22 57 Q34 49 50 56 Q66 49 78 57 Q74 74 50 74 Q26 74 22 57 Z" fill="#FFF7EC"/>
+      <!-- Cute shiba eyebrow dots -->
+      <ellipse cx="39" cy="41.5" rx="3.4" ry="2" fill="#FFF7EC" opacity="0.9"/>
+      <ellipse cx="61" cy="41.5" rx="3.4" ry="2" fill="#FFF7EC" opacity="0.9"/>
+      <!-- Rosy cheeks -->
+      <ellipse cx="30" cy="58.5" rx="4.8" ry="2.6" fill="#FF8C8C" opacity="0.45"/>
+      <ellipse cx="70" cy="58.5" rx="4.8" ry="2.6" fill="#FF8C8C" opacity="0.45"/>
+      <!-- Tiny nose -->
+      <ellipse cx="50" cy="57" rx="3.2" ry="2.2" fill="#1F1916"/>
+      ${eyes}
+      ${mouth}
+    </svg>`;
+}
+
+function triggerCelebrate(title, sub) {
+  document.getElementById('pikoCelebrateSvg').innerHTML = pikoSVG('happy');
+  document.getElementById('celebrateTitle').textContent = title;
+  document.getElementById('celebrateSub').textContent = sub;
+  document.getElementById('celebrateStreakVal').textContent = state.streak;
+  document.getElementById('celebrateOverlay').classList.add('open');
+
+  const canvas = document.getElementById('confettiFx');
+  const ctx = canvas.getContext('2d');
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  const cols = ['#E54D2E', '#FFB347', '#1B7A58', '#F7D5BA', '#FFFFFF'];
+  const pieces = Array.from({ length: 52 }, () => ({
+    x: canvas.width / 2,
+    y: canvas.height / 2 - 40,
+    vx: (Math.random() - 0.5) * 14,
+    vy: Math.random() * -11 - 4,
+    s: Math.random() * 7 + 4,
+    c: cols[Math.floor(Math.random() * cols.length)],
+    r: Math.random() * 360,
+    life: 1,
+  }));
+  function step() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    pieces.forEach((p) => {
+      if (p.life <= 0) return;
+      alive = true;
+      p.x += p.vx; p.y += p.vy; p.vy += 0.34; p.r += 7; p.life -= 0.015;
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate((p.r * Math.PI) / 180);
+      ctx.globalAlpha = Math.max(0, p.life);
+      ctx.fillStyle = p.c;
+      ctx.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * 0.65);
+      ctx.restore();
+    });
+    if (alive) requestAnimationFrame(step);
+    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+  requestAnimationFrame(step);
+}
+
+function computeWorkloadMood(memberId) {
+  const openTasks = state.groups.flatMap((g) => g.tasks).filter((tk) => tk.ownerId === memberId && tk.status !== 'done');
+  const hasStuck = openTasks.some((tk) => tk.status === 'stuck');
+  if (hasStuck || openTasks.length >= 3) return 'burnout';
+  if (openTasks.length === 0) return 'smile';
+  if (openTasks.length >= 2) return 'focus';
+  return 'calm';
+}
+
+function avatarWithWorkload(member) {
+  return `<img class="av-photo-img" src="${avatarImgUrl(member)}" alt="${esc(member.name)}" loading="lazy" />`;
+}
+
+/* Soft-Shaded 2.5D Human Character Avatar */
+function humanSVG(av = {}) {
+  svgSeq += 1;
+  const uid = `av${svgSeq}`;
+  const {
+    skin = '#EAB996',
+    hair = 'short',
+    hairColor = '#1E1D1B',
+    shirt = '#262624',
+    mood = 'calm',
+    acc = 'none',
+    bg = '#EFECE4',
+  } = av;
+  const ink = '#1F1B18';
+
+  let back = '';
+  if (hair === 'bob') {
+    back = `<path d="M23 44 C21 16 79 16 77 44 L81 74 C72 79 62 78 59 68 L41 68 C38 78 28 79 19 74 Z" fill="${hairColor}"/>
+            <path d="M23 44 C22 25 38 18 50 18 L50 70 C36 74 26 75 19 74 Z" fill="rgba(0,0,0,0.08)"/>`;
+  } else if (hair === 'bun') {
+    back = `<ellipse cx="50" cy="15" rx="11.5" ry="10.5" fill="${hairColor}"/>
+            <ellipse cx="47" cy="11.5" rx="4.5" ry="2.2" fill="rgba(255,255,255,0.16)"/>
+            <path d="M28 44 C28 21 72 21 72 44 Z" fill="${hairColor}"/>`;
+  } else if (hair === 'wavy') {
+    back = `<path d="M22 46 C19 16 81 16 78 46 Q83 61 76 74 Q69 78 65 65 L35 65 Q31 78 24 74 Q17 61 22 46 Z" fill="${hairColor}"/>`;
+  } else if (hair === 'curly') {
+    back = `<circle cx="30" cy="30" r="12" fill="${hairColor}"/>
+            <circle cx="50" cy="21" r="14" fill="${hairColor}"/>
+            <circle cx="70" cy="30" r="12" fill="${hairColor}"/>
+            <circle cx="25" cy="45" r="9.5" fill="${hairColor}"/>
+            <circle cx="75" cy="45" r="9.5" fill="${hairColor}"/>
+            <circle cx="44" cy="15" r="4" fill="rgba(255,255,255,0.1)"/>`;
+  }
+
+  let front = '';
+  if (hair === 'short') {
+    front = `<path d="M27 42 C27 17 73 17 73 42 C68 33 58 31 48 35 C40 38 33 35 27 42 Z" fill="${hairColor}"/>
+             <path d="M35 26 Q50 18 65 26" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="3" stroke-linecap="round"/>`;
+  } else if (hair === 'curly') {
+    front = `<path d="M29 39 C35 27 65 27 71 39 C64 33 57 35 50 37 C43 35 36 33 29 39 Z" fill="${hairColor}"/>`;
+  } else {
+    front = `<path d="M27 41 C29 20 71 20 73 41 C65 32 55 33 48 37 C41 33 33 34 27 41 Z" fill="${hairColor}"/>
+             <path d="M36 27 Q49 21 63 27" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="2.6" stroke-linecap="round"/>`;
+  }
+
+  // Glossy eyes with catchlights + brows
+  let eyes = `
+    <g class="av-eyes">
+      <ellipse cx="41" cy="49" rx="2.6" ry="3" fill="${ink}"/>
+      <circle cx="42" cy="47.8" r="0.95" fill="#fff"/>
+      <ellipse cx="59" cy="49" rx="2.6" ry="3" fill="${ink}"/>
+      <circle cx="60" cy="47.8" r="0.95" fill="#fff"/>
+    </g>`;
+  let brows = `
+    <path d="M36.5 42.5 Q41 40.8 45.2 42.5" fill="none" stroke="${hairColor}" stroke-width="1.9" stroke-linecap="round"/>
+    <path d="M54.8 42.5 Q59 40.8 63.5 42.5" fill="none" stroke="${hairColor}" stroke-width="1.9" stroke-linecap="round"/>`;
+  let mouth = `<path d="M46 59.5 Q50 62.5 54 59.5" fill="none" stroke="#6E3B32" stroke-width="2" stroke-linecap="round"/>`;
+
+  if (mood === 'smile') {
+    mouth = `<path d="M43.5 58.5 Q50 65 56.5 58.5" fill="#FFFFFF" stroke="#6E3B32" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>`;
+  } else if (mood === 'focus') {
+    brows = `
+      <line x1="36.5" y1="42" x2="45" y2="44" stroke="${hairColor}" stroke-width="2" stroke-linecap="round"/>
+      <line x1="63.5" y1="42" x2="55" y2="44" stroke="${hairColor}" stroke-width="2" stroke-linecap="round"/>`;
+    mouth = `<line x1="46.5" y1="60" x2="53.5" y2="60" stroke="#6E3B32" stroke-width="2" stroke-linecap="round"/>`;
+  } else if (mood === 'tired') {
+    eyes = `
+      <path d="M37.5 49.5 Q41 52 44.5 49.5" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>
+      <path d="M55.5 49.5 Q59 52 62.5 49.5" fill="none" stroke="${ink}" stroke-width="2" stroke-linecap="round"/>`;
+    mouth = `<path d="M46.5 61 Q50 58.8 53.5 61" fill="none" stroke="#6E3B32" stroke-width="1.9" stroke-linecap="round"/>`;
+  } else if (mood === 'burnout') {
+    brows = `
+      <line x1="35" y1="44" x2="44" y2="41.5" stroke="${hairColor}" stroke-width="2" stroke-linecap="round"/>
+      <line x1="65" y1="44" x2="56" y2="41.5" stroke="${hairColor}" stroke-width="2" stroke-linecap="round"/>`;
+    eyes = `
+      <ellipse cx="41" cy="52" rx="4.2" ry="1.4" fill="#9A8882" opacity="0.45"/>
+      <ellipse cx="59" cy="52" rx="4.2" ry="1.4" fill="#9A8882" opacity="0.45"/>
+      <circle cx="41" cy="49" r="2.2" fill="${ink}"/>
+      <circle cx="59" cy="49" r="2.2" fill="${ink}"/>
+      <path d="M68 37 Q72 43 68 46 Q64 43 68 37 Z" fill="#7EC8E3"/>`;
+    mouth = `<path d="M44 61 Q47 59 50 61 Q53 63 56 61" fill="none" stroke="#6E3B32" stroke-width="2" stroke-linecap="round"/>`;
+  }
+
+  let accSvg = '';
+  if (acc === 'glasses') {
+    accSvg = `
+      <circle cx="41" cy="49" r="8" fill="rgba(255,255,255,0.18)" stroke="#232220" stroke-width="2"/>
+      <circle cx="59" cy="49" r="8" fill="rgba(255,255,255,0.18)" stroke="#232220" stroke-width="2"/>
+      <line x1="49" y1="49" x2="51" y2="49" stroke="#232220" stroke-width="2"/>
+      <path d="M36 45 L39 44" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" stroke-linecap="round"/>
+      <path d="M54 45 L57 44" stroke="rgba(255,255,255,0.75)" stroke-width="1.4" stroke-linecap="round"/>`;
+  } else if (acc === 'headphones') {
+    accSvg = `
+      <path d="M24 49 C24 19 76 19 76 49" fill="none" stroke="#2A2927" stroke-width="4.5" stroke-linecap="round"/>
+      <rect x="19" y="44" width="8.5" height="16" rx="4" fill="#2A2927"/>
+      <rect x="21" y="47" width="2" height="10" rx="1" fill="rgba(255,255,255,0.2)"/>
+      <rect x="72.5" y="44" width="8.5" height="16" rx="4" fill="#2A2927"/>`;
+  } else if (acc === 'cap') {
+    accSvg = `
+      <path d="M26 36 C26 17 74 17 74 36 Z" fill="#2F2E2B"/>
+      <path d="M36 22 Q50 17 64 22" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="2"/>
+      <path d="M25 35 L79 35 C80 39 75 41 67 41 L26 38.5 Z" fill="#181817"/>`;
+  }
+
+  return `
+    <svg viewBox="0 0 100 100" aria-hidden="true">
+      <defs>
+        <radialGradient id="${uid}_bg" cx="50%" cy="32%" r="72%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+          <stop offset="100%" stop-color="${bg}"/>
+        </radialGradient>
+        <radialGradient id="${uid}_skin" cx="42%" cy="34%" r="70%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+          <stop offset="48%" stop-color="${skin}"/>
+          <stop offset="100%" stop-color="rgba(85,42,22,0.16)"/>
+        </radialGradient>
+        <linearGradient id="${uid}_shirt" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="${shirt}"/>
+          <stop offset="100%" stop-color="#141413" stop-opacity="0.22"/>
+        </linearGradient>
+      </defs>
+      <rect width="100" height="100" fill="${bg}"/>
+      <rect width="100" height="100" fill="url(#${uid}_bg)"/>
+      <circle cx="50" cy="48" r="37" fill="rgba(255,255,255,0.38)"/>
+      ${back}
+      <!-- Hoodie / Outfit with collar depth & drawstrings -->
+      <path d="M13 102 C16 76 33 71 50 71 C67 71 84 76 87 102 Z" fill="url(#${uid}_shirt)"/>
+      <path d="M36 73 Q50 86 64 73" fill="none" stroke="rgba(0,0,0,0.22)" stroke-width="3" stroke-linecap="round"/>
+      <line x1="44" y1="81" x2="43" y2="95" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" stroke-linecap="round"/>
+      <line x1="56" y1="81" x2="57" y2="95" stroke="rgba(255,255,255,0.58)" stroke-width="1.6" stroke-linecap="round"/>
+      <!-- Neck + cast shadow -->
+      <rect x="42.5" y="61" width="15" height="15" rx="5" fill="${skin}"/>
+      <ellipse cx="50" cy="65.5" rx="8.5" ry="4.5" fill="rgba(70,35,18,0.16)"/>
+      <!-- Ears -->
+      <circle cx="29" cy="50" r="5" fill="${skin}"/>
+      <circle cx="71" cy="50" r="5" fill="${skin}"/>
+      <!-- Head -->
+      <rect x="29" y="25" width="42" height="43" rx="20" fill="${skin}"/>
+      <rect x="29" y="25" width="42" height="43" rx="20" fill="url(#${uid}_skin)"/>
+      <!-- Soft blush -->
+      <ellipse cx="36.5" cy="55.5" rx="4.2" ry="2.2" fill="#E87A7A" opacity="0.22"/>
+      <ellipse cx="63.5" cy="55.5" rx="4.2" ry="2.2" fill="#E87A7A" opacity="0.22"/>
+      <!-- Nose -->
+      <path d="M50 51 L48.8 55.2 Q50 56.2 51.8 55.4" fill="none" stroke="rgba(85,40,20,0.28)" stroke-width="1.5" stroke-linecap="round"/>
+      ${brows}
+      ${eyes}
+      ${mouth}
+      ${front}
+      ${accSvg}
+    </svg>`;
+}
+
+/* Calendar helpers */
+function gcalFmt(d) { return d.toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z'; }
+function gcalUrl(title, due, details = '') {
+  const s = due ? new Date(due) : new Date(Date.now() + 86400000);
+  const e = new Date(s.getTime() + 3600000);
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: title, dates: `${gcalFmt(s)}/${gcalFmt(e)}`, details })}`;
+}
+function exportIcs(title, due, desc = '') {
+  const s = due ? new Date(due) : new Date(Date.now() + 86400000);
+  const e = new Date(s.getTime() + 3600000);
+  const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Bareng//EN', 'BEGIN:VEVENT', `UID:${Date.now()}@bareng`, `DTSTAMP:${gcalFmt(new Date())}`, `DTSTART:${gcalFmt(s)}`, `DTEND:${gcalFmt(e)}`, `SUMMARY:${title}`, `DESCRIPTION:${desc}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const url = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}.ics`;
+  a.click();
+  URL.revokeObjectURL(url);
+  toast(t('icsDownloaded'));
+}
+function shortDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-US', { month: 'short', day: 'numeric' });
+}
+
+function memberStatusInGroup(group, memberId) {
+  const tasks = group.tasks.filter((x) => x.ownerId === memberId);
+  if (!tasks.length) return 'todo';
+  if (tasks.some((x) => x.status === 'stuck')) return 'stuck';
+  if (tasks.every((x) => x.status === 'done')) return 'done';
+  return 'doing';
+}
+
+function switchTab(tab) {
+  state.activeTab = tab;
+  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
+  document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  save();
+}
+
+function renderHeader() {
+  document.getElementById('streakNum').textContent = state.streak;
+  document.getElementById('tasksStreakNum').textContent = state.streak;
+  const fol = state.members.filter((m) => m.id !== state.userId && m.following).length;
+  document.getElementById('followingCountTop').textContent = fol;
+  document.getElementById('followingCount').textContent = fol;
+  document.getElementById('followersCount').textContent = state.followersCount;
+  document.getElementById('postsCount').textContent = state.posts.filter((p) => p.authorId === state.userId).length;
+  document.getElementById('notifDot').style.display = state.notifications.length ? 'block' : 'none';
+}
+
+function renderFeed() {
+  document.getElementById('storyStrip').innerHTML = state.members
+    .map((m) => {
+      const hasPost = state.posts.some((p) => p.authorId === m.id);
+      return `<div class="story"><div class="story-ring ${hasPost ? 'active' : ''}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name)}</span></div>`;
+    })
+    .join('');
+
+  const myGroupIds = new Set(state.groups.filter((g) => g.memberIds.includes(state.userId)).map((g) => g.id));
+  const list = state.posts.filter((p) => {
+    if (p.visibility === 'private' && p.authorId !== state.userId) return false;
+    if (p.visibility === 'private' && state.feedFilter !== 'all') return false;
+    const a = getMember(p.authorId);
+    if (state.feedFilter === 'following') return a.id === state.userId || a.following;
+    if (state.feedFilter === 'group') return !p.groupId || myGroupIds.has(p.groupId);
+    return true;
+  });
+
+  document.getElementById('feedStream').innerHTML = list.length
+    ? list
+        .map((p) => {
+          const a = getMember(p.authorId);
+          const grp = state.groups.find((g) => g.id === p.groupId);
+          const moodText = t('moodLabels')[a.avatar.mood] || '';
+          const isPlaying = playingPostId === p.id;
+          const soundIcon = isPlaying
+            ? `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/></svg>`
+            : `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`;
+          const soundFab = p.song
+            ? `<button class="sound-fab ${isPlaying ? 'playing' : ''}" data-toggle-audio="${p.id}" type="button" aria-label="Toggle song sound">${soundIcon}</button>`
+            : '';
+          const media = p.imageData
+            ? `<div class="entry-media" data-dbl-like="${p.id}">${soundFab}<img src="${p.imageData}" alt="" /><div class="media-pill">${esc(p.taskTitle)}</div></div>`
+            : `<div class="entry-media" data-dbl-like="${p.id}">${soundFab}<div class="entry-text-card"><span class="eyebrow">${esc(grp ? grp.name : 'PERSONAL')}</span><div class="entry-quote">${esc(p.caption)}</div><span class="eyebrow">${esc(p.taskTitle)}</span></div></div>`;
+          const tagsHtml = (p.taggedIds || []).length
+            ? `<div class="entry-tags">${p.taggedIds.map((tid) => `<span class="tag-pill">@${esc(getMember(tid).name.toLowerCase())}</span>`).join('')}</div>`
+            : '';
+          const songHtml = p.song
+            ? `<a class="song-inline" href="${esc(p.song.url)}" target="_blank" rel="noopener noreferrer"><span class="note-dot">♪</span>${esc(p.song.title)} · ${esc(p.song.artist)}</a>`
+            : '';
+          const visMap = { public: t('visPublic'), followers: t('visFollowers'), private: t('visPrivate') };
+          const visBadge = p.visibility && p.visibility !== 'public'
+            ? `<span class="vis-badge">${visMap[p.visibility] || ''}</span>`
+            : '';
+          const repostBanner = p.reposted ? `<div class="entry-repost-bar">↻ ${t('repostedLabel')}</div>` : '';
+          return `
+            <article class="entry">
+              ${repostBanner}
+              <div class="entry-head">
+                <div class="entry-author">
+                  <div class="av-sm">${avatarWithWorkload(a)}</div>
+                  <div>
+                    <div class="entry-name">${esc(a.name)}<span class="entry-vibe">${esc(moodText)}</span>${visBadge}</div>
+                    <div class="entry-meta">${grp ? esc(grp.course) + ' · ' : ''}${esc(p.timeLabel)}</div>
+                  </div>
+                </div>
+                ${a.id !== state.userId ? `<button class="follow-btn ${a.following ? 'on' : ''}" data-follow="${a.id}" type="button">${a.following ? t('followingBtn') : t('follow')}</button>` : ''}
+              </div>
+              ${media}
+              ${p.imageData ? `<p class="entry-caption">${esc(p.caption)}</p>` : ''}
+              ${songHtml}
+              ${tagsHtml}
+              ${p.link ? `<a class="entry-link" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">↗ ${esc(p.link.replace(/^https?:\/\//, '').split('/')[0])}</a>` : ''}
+              <div class="entry-foot">
+                <button class="act-btn ${p.liked ? 'liked' : ''}" data-like="${p.id}" type="button">
+                  <svg viewBox="0 0 24 24" fill="${p.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.2-8.7C1.1 8.8 3.2 5 7 5c2.2 0 3.7 1.1 5 2.7C13.3 6.1 14.8 5 17 5c3.8 0 5.9 3.8 4.2 7.3C19 16.5 12 21 12 21z"/></svg>
+                  <span class="tabular">${p.likes || 0}</span>
+                </button>
+                <button class="act-btn" data-comment-post="${p.id}" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.8 7L4 20.5l1.4-4.7A8 8 0 1 1 21 12z"/></svg>
+                  <span class="tabular">${(p.comments || []).length}</span>
+                </button>
+                <button class="act-btn ${p.reposted ? 'reposted' : ''}" data-repost="${p.id}" type="button">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  <span class="tabular">${p.reposts || 0}</span>
+                </button>
+              </div>
+            </article>`;
+        })
+        .join('')
+    : `<p class="meta">${t('emptyFeed')}</p>`;
+}
+
+const ST_CLS = { todo: 'st-todo', doing: 'st-doing', stuck: 'st-stuck', done: 'st-done' };
+const ST_KEY = { todo: 'stTodo', doing: 'stDoing', stuck: 'stStuck', done: 'stDone' };
+
+function renderGroups() {
+  const g = getGroup();
+  document.getElementById('groupChips').innerHTML = state.groups
+    .map((x) => `<button class="g-chip ${x.id === g.id ? 'active' : ''}" data-select-group="${x.id}" type="button">${esc(x.name)}</button>`)
+    .join('');
+
+  document.getElementById('activeGroupCourse').textContent = g.course;
+  document.getElementById('activeGroupName').textContent = g.name;
+  document.getElementById('activeGroupDue').textContent = `${t('duePrefix')} ${shortDate(g.due)}`;
+
+  document.getElementById('activeGroupRoster').innerHTML = g.memberIds
+    .map((id) => {
+      const m = getMember(id);
+      const st = memberStatusInGroup(g, id);
+      const wMood = computeWorkloadMood(id);
+      const moodCls = wMood === 'burnout' ? 'mood-burnout' : wMood === 'smile' ? 'mood-chill' : '';
+      return `<div class="roster-item"><div class="roster-av ${moodCls}">${avatarWithWorkload(m)}</div><span class="roster-name">${esc(m.name)}</span><span class="roster-status ${st}"></span></div>`;
+    })
+    .join('');
+
+  const done = g.tasks.filter((x) => x.status === 'done').length;
+  const pct = g.tasks.length ? Math.round((done / g.tasks.length) * 100) : 0;
+  const hasStuck = g.tasks.some((x) => x.status === 'stuck');
+  document.getElementById('activeGroupProgress').textContent = `${done}/${g.tasks.length}`;
+  document.getElementById('activeGroupBar').style.width = `${pct}%`;
+
+  // Update Piko Mascot Companion Mood
+  let pikoMood = 'idle';
+  let pikoState = state.lang === 'id' ? '· memantau' : '· on track';
+  let pikoMsg = state.lang === 'id'
+    ? `${g.tasks.length - done} tugas lagi sebelum deadline. Pelan-pelan aman.`
+    : `${g.tasks.length - done} task${g.tasks.length - done === 1 ? '' : 's'} left before deadline. Keep it rolling.`;
+  if (g.tasks.length > 0 && done === g.tasks.length) {
+    pikoMood = 'happy';
+    pikoState = state.lang === 'id' ? '· bangga' : '· proud';
+    pikoMsg = state.lang === 'id' ? 'Semua beres! Pact kalian terjaga.' : 'All wrapped! Your team kept the pact.';
+  } else if (hasStuck) {
+    pikoMood = 'worried';
+    pikoState = state.lang === 'id' ? '· butuh bantu' : '· needs a hand';
+    pikoMsg = state.lang === 'id' ? 'Ada yang lagi macet. Cek & bantu yuk.' : 'Someone is stuck. Jump in and unblock them.';
+  }
+  document.getElementById('pikoStripSvg').innerHTML = pikoSVG(pikoMood);
+  document.getElementById('pikoStateTag').textContent = pikoState;
+  document.getElementById('pikoStripMsg').textContent = pikoMsg;
+
+  document.querySelectorAll('[data-gt-filter]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.gtFilter === activeGroupTaskFilter);
+  });
+
+  const visibleTasks = g.tasks.filter((tk) => {
+    if (activeGroupTaskFilter === 'mine') return tk.ownerId === state.userId;
+    if (activeGroupTaskFilter === 'open') return !tk.ownerId;
+    if (activeGroupTaskFilter === 'stuck') return tk.status === 'stuck';
+    if (activeGroupTaskFilter === 'done') return tk.status === 'done';
+    return true;
+  });
+
+  document.getElementById('groupTaskRows').innerHTML = visibleTasks.length
+    ? visibleTasks
+    .map((task) => {
+      const owner = task.ownerId ? getMember(task.ownerId).name : t('unassigned');
+      return `
+        <div class="t-row">
+          <div>
+            <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''}</div>
+            ${task.note ? `<div class="plan-desc" style="margin-top:2px">${esc(task.note)}</div>` : ''}
+            <div class="t-meta">
+              <span>${esc(owner)}</span>
+              ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
+              <a class="cal-link" href="${gcalUrl(`${g.name}: ${task.title}`, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
+              <button class="cal-link" data-ics-gtask="${task.id}" type="button">.ics</button>
+              ${task.ownerId && task.ownerId !== state.userId && task.status !== 'done' ? `<button class="cal-link" style="color:var(--accent)" data-nudge-gtask="${task.id}" type="button">${t('nudgeBtn')}</button>` : ''}
+            </div>
+          </div>
+          <div class="t-right">
+            <button class="st-pill ${ST_CLS[task.status]}" data-cycle-gtask="${task.id}" type="button">${t(ST_KEY[task.status])}</button>
+            <button class="mini-icon-del" data-del-gtask="${task.id}" type="button" aria-label="Delete task">×</button>
+          </div>
+        </div>`;
+    })
+    .join('')
+    : `<p class="meta" style="padding:14px 0">No tasks in this view.</p>`;
+}
+
+function renderTasks() {
+  const days = state.lang === 'id' ? ['S', 'S', 'R', 'K', 'J', 'S', 'M'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+  const lit = [true, true, false, true, true, true, state.postedToday];
+  document.getElementById('weekStrip').innerHTML = days
+    .map((d, i) => `<div class="w-cell ${lit[i] ? 'lit' : ''}">${d}<span class="w-dot"></span></div>`)
+    .join('');
+
+  const done = state.personalTasks.filter((x) => x.done).length;
+  document.getElementById('personalRatio').textContent = `${done}/${state.personalTasks.length}`;
+
+  const myOpenGroupTasks = state.groups.reduce((sum, g) => sum + g.tasks.filter((tk) => tk.ownerId === state.userId && tk.status !== 'done').length, 0);
+  const fBox = document.getElementById('focusSummaryBox');
+  if (fBox) {
+    fBox.innerHTML = `<div><strong>${t('crossGroupLabel')}</strong><div class="meta">${myOpenGroupTasks} ${t('openTasksSuffix')}</div></div><span class="focus-summary-num">${myOpenGroupTasks}</span>`;
+  }
+
+  document.getElementById('personalTaskRows').innerHTML = state.personalTasks
+    .map(
+      (task) => `
+      <div class="t-row">
+        <div>
+          <div class="t-title ${task.done ? 'done' : ''}">${esc(task.title)}</div>
+          <div class="t-meta">
+            ${task.due ? `<span>${shortDate(task.due)}</span>` : ''}
+            <a class="cal-link" href="${gcalUrl(task.title, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
+            <button class="cal-link" data-ics-ptask="${task.id}" type="button">.ics</button>
+          </div>
+        </div>
+        <div class="t-right">
+          <button class="st-pill ${task.done ? 'st-done' : 'st-doing'}" data-proof-ptask="${task.id}" type="button">
+            ${task.done ? t('stDone') : t('proofBtn')}
+          </button>
+          <button class="mini-icon-del" data-del-ptask="${task.id}" type="button" aria-label="Delete task">×</button>
+        </div>
+      </div>`
+    )
+    .join('');
+
+  document.getElementById('reminderTimeInput').value = state.reminderTime;
+  updateNotifMeta();
+}
+
+function updateNotifMeta() {
+  const el = document.getElementById('notifStatusMeta');
+  if (!('Notification' in window)) { el.textContent = t('notifDenied'); return; }
+  if (Notification.permission === 'granted') el.textContent = `${t('notifGranted')} ${state.reminderTime}`;
+  else if (Notification.permission === 'denied') el.textContent = t('notifDenied');
+  else el.textContent = t('notifDefault');
+}
+
+function renderYou() {
+  const me = getMe();
+  document.getElementById('profileHandleTop').textContent = me.handle;
+  document.getElementById('profileAvatarBig').innerHTML = avatarWithWorkload(me);
+  document.getElementById('profileName').textContent = me.name;
+  document.getElementById('profileBio').textContent = state.bio || '';
+
+  // Privacy & Spotify status in Settings
+  document.querySelectorAll('[data-set-privacy]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.setPrivacy === (state.defaultPrivacy || 'public'));
+  });
+  const spMeta = document.getElementById('spotifyStatusMeta');
+  if (spMeta) spMeta.textContent = state.spotifyConnected ? t('spotifyConnected') : t('spotifyConnect');
+
+  // Profile Tabs (Updates / Reposts / Private)
+  document.querySelectorAll('[data-profile-tab]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.profileTab === state.activeProfileTab);
+  });
+
+  // Recent Months archive strip
+  const baseList = state.activeProfileTab === 'reposts'
+    ? state.posts.filter((p) => p.reposted)
+    : state.activeProfileTab === 'private'
+      ? state.posts.filter((p) => p.authorId === state.userId && p.visibility === 'private')
+      : state.posts.filter((p) => p.authorId === state.userId && p.visibility !== 'private');
+
+  const months = [...new Set(baseList.map((p) => p.month || 'Dec 2026'))];
+  const mStrip = document.getElementById('profileMonthStrip');
+  if (mStrip) {
+    mStrip.innerHTML = [`<button class="month-chip ${state.selectedProfileMonth === 'all' ? 'active' : ''}" data-profile-month="all" type="button">${t('allMonths')}</button>`]
+      .concat(months.map((m) => `<button class="month-chip ${state.selectedProfileMonth === m ? 'active' : ''}" data-profile-month="${esc(m)}" type="button">${esc(m)}</button>`))
+      .join('');
+  }
+
+  const items = state.selectedProfileMonth === 'all'
+    ? baseList
+    : baseList.filter((p) => (p.month || 'Dec 2026') === state.selectedProfileMonth);
+
+  const grid = document.getElementById('profilePostsGrid');
+  const emptyText = state.activeProfileTab === 'reposts'
+    ? t('emptyReposts')
+    : state.activeProfileTab === 'private'
+      ? t('emptyPrivate')
+      : t('emptyProfilePosts');
+  grid.innerHTML = items.length
+    ? items
+        .map((p) => p.imageData
+          ? `<div class="pgrid-card"><img src="${p.imageData}" alt="" /></div>`
+          : `<div class="pgrid-card"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
+        .join('')
+    : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${emptyText}</p>`;
+
+  // Sync Character Editor Sheet (Smart template + trait toggles)
+  const charImg = document.getElementById('charAvatarImg');
+  if (charImg) charImg.src = avatarImgUrl(me);
+  document.getElementById('toggleGlassesBtn')?.classList.toggle('active', !!me.avatar.glasses);
+  document.getElementById('useCleanPhotoBtn').style.display = me.avatar.rawPhoto ? 'inline-flex' : 'none';
+  document.getElementById('useCleanPhotoBtn')?.classList.toggle('active', !!me.avatar.useRealPhoto);
+  const mNote = document.getElementById('selfieMatchNote');
+  if (mNote) {
+    mNote.style.display = me.avatar.rawPhoto ? 'block' : 'none';
+    mNote.textContent = t('matchedSelfieMsg');
+  }
+  document.getElementById('charNameInput').value = me.name;
+  document.getElementById('charBioInput').value = state.bio || '';
+  document.getElementById('styleOpts').innerHTML = AVATAR_STYLES
+    .map((s) => `<button class="opt ${(me.avatar.style || 'adventurer') === s.id ? 'active' : ''}" data-av-style="${s.id}" type="button">${s.label}</button>`)
+    .join('');
+  document.getElementById('bgSwatches').innerHTML = BACKDROPS
+    .map((c) => `<button class="sw ${me.avatar.bg === c ? 'active' : ''}" style="background:${c}" data-av="bg" data-val="${c}" type="button"></button>`)
+    .join('');
+}
+
+function renderCommentsSheet(postId) {
+  activeCommentPostId = postId;
+  const post = state.posts.find((p) => p.id === postId);
+  if (!post) return;
+  const comments = post.comments || [];
+  document.getElementById('commentsList').innerHTML = comments.length
+    ? comments
+        .map((c) => {
+          const author = getMember(c.authorId);
+          return `<div class="comment-row"><div class="av-sm">${humanSVG(author.avatar)}</div><div><div class="entry-name">${esc(author.name)} <span class="entry-meta">· ${esc(c.time)}</span></div><div class="comment-text">${esc(c.text)}</div></div></div>`;
+        })
+        .join('')
+    : `<p class="meta" style="padding:8px 0">${t('noComments')}</p>`;
+  document.getElementById('commentsSheet').classList.add('open');
+}
+
+function drawWheel() {
+  const g = getGroup();
+  const canvas = document.getElementById('spinCanvas');
+  const ctx = canvas.getContext('2d');
+  const cx = canvas.width / 2;
+  const r = cx - 4;
+  const n = g.memberIds.length;
+  const arc = (2 * Math.PI) / n;
+  const shades = ['#F4F3EF', '#E7E5DE', '#DCDBD3', '#EFECE6', '#E1DFD7'];
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  g.memberIds.forEach((id, i) => {
+    const m = getMember(id);
+    const s = i * arc - Math.PI / 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cx);
+    ctx.arc(cx, cx, r, s, s + arc);
+    ctx.closePath();
+    ctx.fillStyle = shades[i % shades.length];
+    ctx.fill();
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(cx, cx);
+    ctx.rotate(s + arc / 2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#141413';
+    ctx.font = '600 13px Inter, sans-serif';
+    ctx.fillText(m.name, r - 16, 4);
+    ctx.restore();
+  });
+}
+
+function openSpinSheet() {
+  const g = getGroup();
+  renderFairSummary(g);
+  const open = g.tasks.filter((x) => !x.ownerId);
+  const src = open.length ? open : g.tasks;
+  document.getElementById('spinTaskSelect').innerHTML = src.map((x) => `<option value="${x.id}">${esc(x.title)}</option>`).join('');
+  document.getElementById('spinResult').textContent = '';
+  drawWheel();
+  document.getElementById('spinSheet').classList.add('open');
+}
+
+function stopCam() {
+  if (camStream) { camStream.getTracks().forEach((tr) => tr.stop()); camStream = null; }
+  const v = document.getElementById('camVideo');
+  v.srcObject = null; v.hidden = true;
+  document.getElementById('shutterBtn').hidden = true;
+}
+
+function resetCam() {
+  stopCam();
+  capturedImg = null;
+  document.getElementById('camPreview').hidden = true;
+  document.getElementById('camEmpty').hidden = false;
+  document.getElementById('retakeBtn').hidden = true;
+  document.getElementById('fileInput').value = '';
+}
+
+function openPostSheet(preselect = '') {
+  const options = [
+    ...state.personalTasks.map((x) => ({ label: x.title, value: `p::${x.title}` })),
+    ...state.groups.flatMap((g) => g.tasks.map((x) => ({ label: `${g.course} · ${x.title}`, value: `${g.id}::${x.title}` }))),
+  ];
+  document.getElementById('postTaskSelect').innerHTML = options
+    .map((o) => `<option value="${esc(o.value)}" ${o.label.includes(preselect) && preselect ? 'selected' : ''}>${esc(o.label)}</option>`)
+    .join('');
+  resetCam();
+  selectedTagIds = [];
+  selectedPostPrivacy = state.defaultPrivacy || 'public';
+  document.querySelectorAll('[data-post-privacy]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.postPrivacy === selectedPostPrivacy);
+  });
+  document.getElementById('postSongSelect').innerHTML = `<option value="">— No track —</option>` +
+    CURATED_SONGS.map((s) => `<option value="${s.id}">${esc(s.title)} — ${esc(s.artist)}</option>`).join('');
+  document.getElementById('postSpotifyUrl').value = '';
+  document.getElementById('postTagChips').innerHTML = state.members
+    .filter((m) => m.id !== state.userId)
+    .map((m) => `<button class="opt" data-toggle-tag="${m.id}" type="button">@${esc(m.name.toLowerCase())}</button>`)
+    .join('');
+  document.getElementById('postSheet').classList.add('open');
+}
+
+function closeSheet(id) {
+  if (id === 'postSheet') stopCam();
+  if (id === 'charSheet') stopSelfieCam();
+  document.getElementById(id).classList.remove('open');
+}
+
+function openSocial(mode) {
+  document.getElementById('socialTitle').textContent = mode === 'following' ? t('followingBtn') : `${t('followersWord')} (${state.followersCount})`;
+  const list = mode === 'following' ? state.members.filter((m) => m.id !== state.userId && m.following) : state.members.filter((m) => m.id !== state.userId);
+  document.getElementById('socialBody').innerHTML = list
+    .map((m) => `<div class="sheet-item"><div class="sheet-item-left"><div class="av-sm">${humanSVG(m.avatar)}</div><div><div class="entry-name">${esc(m.name)}</div><div class="entry-meta">${esc(m.handle)}</div></div></div><button class="follow-btn ${m.following ? 'on' : ''}" data-follow="${m.id}" type="button">${m.following ? t('followingBtn') : t('follow')}</button></div>`)
+    .join('');
+  document.getElementById('socialSheet').classList.add('open');
+}
+
+function applyTheme() {
+  document.documentElement.setAttribute('data-theme', state.theme || 'light');
+  document.querySelectorAll('[data-set-theme]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.setTheme === (state.theme || 'light'));
+  });
+}
+
+function renderOnboarding() {
+  const me = getMe();
+  const obImg = document.getElementById('obAvatarImg');
+  if (obImg) obImg.src = avatarImgUrl(me);
+  document.getElementById('obNameInput').value = me.name;
+  document.getElementById('obStyleOpts').innerHTML = AVATAR_STYLES
+    .map((s) => `<button class="opt ${(me.avatar.style || 'adventurer') === s.id ? 'active' : ''}" data-av-style="${s.id}" type="button">${s.label}</button>`)
+    .join('');
+  document.querySelectorAll('[data-focus]').forEach((c) => c.classList.toggle('active', c.dataset.focus === state.focus));
+  document.getElementById('obLangBtn').textContent = state.lang.toUpperCase();
+}
+
+function syncScreens() {
+  document.getElementById('authScreen').classList.toggle('open', !state.signedIn);
+  document.getElementById('onboardScreen').classList.toggle('open', state.signedIn && !state.onboarded);
+}
+
+function startOnboarding() {
+  state.signedIn = true;
+  state.onboarded = false;
+  document.getElementById('obStep1').classList.add('active');
+  document.getElementById('obStep2').classList.remove('active');
+  document.getElementById('obDot1').classList.add('active');
+  document.getElementById('obDot2').classList.remove('active');
+  save();
+  syncScreens();
+  renderOnboarding();
+}
+
+function renderAll() {
+  applyTheme();
+  applyI18n();
+  renderHeader();
+  renderFeed();
+  renderGroups();
+  renderTasks();
+  renderYou();
+  renderOnboarding();
+  syncScreens();
+  switchTab(state.activeTab);
+}
+
+/* Events */
+document.addEventListener('click', (e) => {
+  const tab = e.target.closest('.tab-btn[data-tab]');
+  if (tab) return switchTab(tab.dataset.tab);
+
+  const langBtn = e.target.closest('[data-set-lang]');
+  if (langBtn) { state.lang = langBtn.dataset.setLang; save(); return renderAll(); }
+
+  const ff = e.target.closest('[data-feed-filter]');
+  if (ff) {
+    state.feedFilter = ff.dataset.feedFilter;
+    document.querySelectorAll('[data-feed-filter]').forEach((b) => b.classList.toggle('active', b.dataset.feedFilter === state.feedFilter));
+    save();
+    return renderFeed();
+  }
+
+  const sg = e.target.closest('[data-select-group]');
+  if (sg) {
+    state.activeGroupId = sg.dataset.selectGroup;
+    activeGroupTaskFilter = 'all';
+    save();
+    return renderGroups();
+  }
+
+  const fol = e.target.closest('[data-follow]');
+  if (fol) {
+    const m = getMember(fol.dataset.follow);
+    m.following = !m.following;
+    save();
+    renderHeader();
+    renderFeed();
+    if (document.getElementById('socialSheet').classList.contains('open')) openSocial('following');
+    return;
+  }
+
+  const gtf = e.target.closest('[data-gt-filter]');
+  if (gtf) {
+    activeGroupTaskFilter = gtf.dataset.gtFilter;
+    return renderGroups();
+  }
+
+  const dbl = e.target.closest('[data-dbl-like]');
+  if (dbl && !e.target.closest('.sound-fab')) {
+    const now = Date.now();
+    if (now - lastTapTime < 320) {
+      const p = state.posts.find((x) => x.id === dbl.dataset.dblLike);
+      if (p && !p.liked) {
+        p.liked = true;
+        p.likes = (p.likes || 0) + 1;
+        save();
+      }
+      const burst = document.createElement('div');
+      burst.className = 'heart-burst';
+      burst.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.2-8.7C1.1 8.8 3.2 5 7 5c2.2 0 3.7 1.1 5 2.7C13.3 6.1 14.8 5 17 5c3.8 0 5.9 3.8 4.2 7.3C19 16.5 12 21 12 21z"/></svg>`;
+      dbl.appendChild(burst);
+      setTimeout(() => { burst.remove(); renderFeed(); }, 680);
+    }
+    lastTapTime = now;
+    return;
+  }
+
+  const lk = e.target.closest('[data-like]');
+  if (lk) {
+    const p = state.posts.find((x) => x.id === lk.dataset.like);
+    p.liked = !p.liked;
+    p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1));
+    save();
+    return renderFeed();
+  }
+
+  const rp = e.target.closest('[data-repost]');
+  if (rp) {
+    const p = state.posts.find((x) => x.id === rp.dataset.repost);
+    p.reposted = !p.reposted;
+    p.reposts = Math.max(0, (p.reposts || 0) + (p.reposted ? 1 : -1));
+    save();
+    renderFeed();
+    return renderYou();
+  }
+
+  const cm = e.target.closest('[data-comment-post]');
+  if (cm) return renderCommentsSheet(cm.dataset.commentPost);
+
+  const avStyle = e.target.closest('[data-av-style]');
+  if (avStyle) {
+    getMe().avatar.useRealPhoto = false;
+    getMe().avatar.style = avStyle.dataset.avStyle;
+    save();
+    renderYou();
+    renderGroups();
+    renderOnboarding();
+    return renderFeed();
+  }
+
+  const aud = e.target.closest('[data-toggle-audio]');
+  if (aud) return playSongPreview(aud.dataset.toggleAudio);
+
+  const pm = e.target.closest('[data-profile-month]');
+  if (pm) {
+    state.selectedProfileMonth = pm.dataset.profileMonth;
+    save();
+    return renderYou();
+  }
+
+  const spr = e.target.closest('[data-set-privacy]');
+  if (spr) {
+    state.defaultPrivacy = spr.dataset.setPrivacy;
+    save();
+    renderYou();
+    return toast(`${t('defaultPrivacy')}: ${spr.textContent}`);
+  }
+
+  const ppr = e.target.closest('[data-post-privacy]');
+  if (ppr) {
+    selectedPostPrivacy = ppr.dataset.postPrivacy;
+    document.querySelectorAll('[data-post-privacy]').forEach((b) => b.classList.toggle('active', b.dataset.postPrivacy === selectedPostPrivacy));
+    return;
+  }
+
+  const pt = e.target.closest('[data-profile-tab]');
+  if (pt) {
+    state.activeProfileTab = pt.dataset.profileTab;
+    state.selectedProfileMonth = 'all';
+    save();
+    return renderYou();
+  }
+
+  const tg = e.target.closest('[data-toggle-tag]');
+  if (tg) {
+    const id = tg.dataset.toggleTag;
+    const i = selectedTagIds.indexOf(id);
+    if (i >= 0) selectedTagIds.splice(i, 1);
+    else selectedTagIds.push(id);
+    tg.classList.toggle('active', selectedTagIds.includes(id));
+    return;
+  }
+
+  const delG = e.target.closest('[data-del-gtask]');
+  if (delG) {
+    const g = getGroup();
+    g.tasks = g.tasks.filter((x) => x.id !== delG.dataset.delGtask);
+    save();
+    renderGroups();
+    renderTasks();
+    return toast(t('taskRemoved'));
+  }
+
+  const delP = e.target.closest('[data-del-ptask]');
+  if (delP) {
+    state.personalTasks = state.personalTasks.filter((x) => x.id !== delP.dataset.delPtask);
+    save();
+    renderTasks();
+    return toast(t('taskRemoved'));
+  }
+
+  const ndg = e.target.closest('[data-nudge-gtask]');
+  if (ndg) {
+    const g = getGroup();
+    const task = g.tasks.find((x) => x.id === ndg.dataset.nudgeGtask);
+    const owner = task?.ownerId ? getMember(task.ownerId) : null;
+    if (owner) {
+      state.notifications.unshift({
+        id: `n_${Date.now()}`,
+        text: `Piko nudged ${owner.name} on "${task.title}" (${g.course}).`,
+        time: state.lang === 'id' ? 'Baru saja' : 'Now',
+      });
+      save();
+      renderHeader();
+      toast(`${t('nudgeSent')} → ${owner.name}`);
+    }
+    return;
+  }
+
+  const cyc = e.target.closest('[data-cycle-gtask]');
+  if (cyc) {
+    const g = getGroup();
+    const task = g.tasks.find((x) => x.id === cyc.dataset.cycleGtask);
+    const ord = ['todo', 'doing', 'stuck', 'done'];
+    task.status = ord[(ord.indexOf(task.status) + 1) % ord.length];
+    save();
+    renderGroups();
+    if (task.status === 'done') {
+      const allDone = g.tasks.length > 0 && g.tasks.every((x) => x.status === 'done');
+      triggerCelebrate(
+        allDone ? t('pikoAllDoneTitle') : t('pikoDoneTitle'),
+        allDone ? t('pikoAllDoneSub') : t('pikoDoneSub')
+      );
+    }
+    return;
+  }
+
+  const pf = e.target.closest('[data-proof-ptask]');
+  if (pf) {
+    const task = state.personalTasks.find((x) => x.id === pf.dataset.proofPtask);
+    return openPostSheet(task.title);
+  }
+
+  const icsG = e.target.closest('[data-ics-gtask]');
+  if (icsG) {
+    const g = getGroup();
+    const task = g.tasks.find((x) => x.id === icsG.dataset.icsGtask);
+    return exportIcs(`${g.name}: ${task.title}`, task.due, g.course);
+  }
+
+  const icsP = e.target.closest('[data-ics-ptask]');
+  if (icsP) {
+    const task = state.personalTasks.find((x) => x.id === icsP.dataset.icsPtask);
+    return exportIcs(task.title, task.due, 'Bareng');
+  }
+
+  const av = e.target.closest('[data-av]');
+  if (av) {
+    getMe().avatar[av.dataset.av] = av.dataset.val;
+    save();
+    renderYou();
+    renderGroups();
+    renderOnboarding();
+    return renderFeed();
+  }
+
+  const th = e.target.closest('[data-set-theme]');
+  if (th) {
+    state.theme = th.dataset.setTheme;
+    save();
+    return applyTheme();
+  }
+
+  const fc = e.target.closest('[data-focus]');
+  if (fc) {
+    state.focus = fc.dataset.focus;
+    document.querySelectorAll('[data-focus]').forEach((b) => b.classList.toggle('active', b.dataset.focus === state.focus));
+    save();
+    return;
+  }
+
+  const cls = e.target.closest('[data-close]');
+  if (cls) return closeSheet(cls.dataset.close);
+  if (e.target.classList.contains('overlay')) closeSheet(e.target.id);
+});
+
+document.getElementById('quickLangBtn').addEventListener('click', () => { state.lang = state.lang === 'en' ? 'id' : 'en'; save(); renderAll(); });
+document.getElementById('brandBtn').addEventListener('click', () => switchTab('feed'));
+document.getElementById('streakBtn').addEventListener('click', () => switchTab('tasks'));
+document.getElementById('fabPostBtn').addEventListener('click', () => openPostSheet());
+document.getElementById('openSocialBtn').addEventListener('click', () => openSocial('following'));
+document.getElementById('followingBtn').addEventListener('click', () => openSocial('following'));
+document.getElementById('followersBtn').addEventListener('click', () => openSocial('followers'));
+document.getElementById('openSpinBtn').addEventListener('click', openSpinSheet);
+document.getElementById('openNewGroupBtn').addEventListener('click', () => document.getElementById('newGroupSheet').classList.add('open'));
+document.getElementById('pikoStrip').addEventListener('click', () => {
+  const lines = state.lang === 'id'
+    ? ['Semangat! Satu langkah kecil dulu.', 'Jangan lupa minum air ya!', 'Satu update hari ini = streak aman.', 'Kalau macet, colek temanmu aja!']
+    : ['One tiny task beats zero!', 'Drink some water real quick.', 'One proof post keeps your streak alive.', 'Stuck? Hit Nudge on a teammate.'];
+  const pick = lines[Math.floor(Math.random() * lines.length)];
+  document.getElementById('pikoStripMsg').textContent = pick;
+  const svgWrap = document.getElementById('pikoStripSvg');
+  svgWrap.innerHTML = pikoSVG('happy');
+  setTimeout(() => renderGroups(), 1600);
+});
+
+document.getElementById('openPlanBtn').addEventListener('click', () => {
+  document.getElementById('planSheet').classList.add('open');
+});
+
+document.getElementById('fillSampleBriefBtn').addEventListener('click', () => {
+  document.getElementById('briefTextInput').value = state.lang === 'id'
+    ? `Bab 1 Pendahuluan & rumusan masalah
+Bab 2 Riset lapangan & wawancara 5 mahasiswa
+Bab 3 Analisis data dan insight utama
+Bab 4 Perancangan prototype aplikasi
+Buat slide deck presentasi
+Tulis naskah demo 3 menit
+Cek format PDF & submit akhir`
+    : `Chapter 1 Problem framing & background
+Chapter 2 User interviews (5 students)
+Chapter 3 Research synthesis & key insights
+Chapter 4 Interactive prototype build
+Design final presentation slide deck
+Write 3-minute demo script
+Proofread PDF & final submission`;
+});
+
+document.getElementById('briefFileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.name.toLowerCase().endsWith('.pdf')) {
+    document.getElementById('briefTextInput').value =
+      `File uploaded: ${file.name}\nChapter 1 Introduction & goals\nChapter 2 Literature & user research\nChapter 3 Analysis & core solution\nSlide deck presentation\nFinal PDF formatting & submission`;
+    toast(`Loaded ${file.name}`);
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    document.getElementById('briefTextInput').value = String(reader.result || '').slice(0, 3000);
+    toast(`Loaded ${file.name}`);
+  };
+  reader.readAsText(file);
+});
+
+document.getElementById('generatePlanBtn').addEventListener('click', () => {
+  const text = document.getElementById('briefTextInput').value.trim();
+  if (!text) return toast(state.lang === 'id' ? 'Isi brief dulu ya!' : 'Paste a brief first');
+  pendingPlanTasks = parseBriefToTasks(text);
+  renderPlanPreview();
+});
+
+document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
+  if (!pendingPlanTasks.length) return;
+  const g = getGroup();
+  pendingPlanTasks.forEach((tk, i) => {
+    g.tasks.push({
+      id: `gt_${Date.now()}_${i}`,
+      title: tk.title,
+      note: tk.note,
+      pts: tk.pts,
+      ownerId: null,
+      status: 'todo',
+      due: `${g.due}T18:00`,
+    });
+  });
+  runFairSpinAll(g);
+  pendingPlanTasks = [];
+  document.getElementById('planPreviewWrap').style.display = 'none';
+  document.getElementById('briefTextInput').value = '';
+  closeSheet('planSheet');
+  save();
+  renderGroups();
+  renderTasks();
+  triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
+});
+
+document.getElementById('fairSpinAllBtn').addEventListener('click', () => {
+  const g = getGroup();
+  if (!g.tasks.length) return;
+  runFairSpinAll(g);
+  save();
+  renderFairSummary(g);
+  renderGroups();
+  renderTasks();
+  closeSheet('spinSheet');
+  triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
+});
+
+document.getElementById('openInviteBtn').addEventListener('click', () => {
+  const g = getGroup();
+  const code = `${g.course.toLowerCase().replace(/[^a-z0-9]/g, '')}-${g.id}`;
+  const url = `https://pakt.app/join/${code}`;
+  document.getElementById('inviteUrlText').textContent = url;
+  const msg = state.lang === 'id'
+    ? `Yuk join grup "${g.name}" (${g.course}) di pakt biar gampang bagi tugas & cek progres: ${url}`
+    : `Join our "${g.name}" (${g.course}) group on pakt to split tasks & track progress: ${url}`;
+  document.getElementById('shareWaBtn').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  document.getElementById('inviteSheet').classList.add('open');
+});
+
+document.getElementById('copyInviteBtn').addEventListener('click', async () => {
+  const url = document.getElementById('inviteUrlText').textContent;
+  try { await navigator.clipboard.writeText(url); } catch {}
+  toast(t('copiedToast'));
+});
+
+document.getElementById('addMemberQuickForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('quickMemberInput');
+  const nm = inp.value.trim();
+  if (!nm) return;
+  const g = getGroup();
+  let existing = state.members.find((m) => m.name.toLowerCase() === nm.toLowerCase());
+  if (!existing) {
+    existing = {
+      id: `u_${Date.now()}`,
+      name: nm,
+      handle: `@${nm.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+      following: true,
+      avatar: { style: 'adventurer', seed: nm, bg: BACKDROPS[Math.floor(Math.random() * BACKDROPS.length)] },
+    };
+    state.members.push(existing);
+  }
+  if (!g.memberIds.includes(existing.id)) g.memberIds.push(existing.id);
+  inp.value = '';
+  save();
+  renderGroups();
+  renderFeed();
+  toast(t('memberAdded'));
+});
+
+document.getElementById('exportGroupIcsBtn')?.addEventListener('click', () => {
+  const g = getGroup();
+  exportIcs(`${g.name} due`, `${g.due}T17:00`, g.course);
+});
+document.getElementById('notifBtn').addEventListener('click', () => {
+  document.getElementById('notifBody').innerHTML = state.notifications
+    .map((n) => `<div class="sheet-item"><div><div style="font-size:0.86rem">${esc(n.text)}</div><div class="entry-meta">${esc(n.time)}</div></div></div>`)
+    .join('');
+  document.getElementById('notifSheet').classList.add('open');
+});
+
+document.getElementById('spinGoBtn').addEventListener('click', () => {
+  if (spinning) return;
+  const g = getGroup();
+  const taskId = document.getElementById('spinTaskSelect').value;
+  if (!taskId || !g.tasks.length) {
+    return toast(state.lang === 'id' ? 'Tambah tugas dulu ya!' : 'Add a task first');
+  }
+  spinning = true;
+  const idx = Math.floor(Math.random() * g.memberIds.length);
+  const slice = 360 / g.memberIds.length;
+  wheelAngle = Math.ceil(wheelAngle / 360) * 360 + 1800 + (360 - (idx * slice + slice / 2));
+  document.getElementById('spinCanvas').style.transform = `rotate(${wheelAngle}deg)`;
+  setTimeout(() => {
+    const winner = getMember(g.memberIds[idx]);
+    const task = g.tasks.find((x) => x.id === taskId);
+    if (task) { task.ownerId = winner.id; if (task.status === 'todo') task.status = 'doing'; }
+    document.getElementById('spinResult').innerHTML = `<strong>${esc(winner.name)}</strong> → ${esc(task.title)}`;
+    spinning = false;
+    save();
+    renderGroups();
+  }, 3250);
+});
+
+document.getElementById('newGroupForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = document.getElementById('ngName').value.trim();
+  const course = document.getElementById('ngCourse').value.trim();
+  const due = document.getElementById('ngDue').value;
+  const rawMembers = document.getElementById('ngMembers').value.trim();
+  const ids = [state.userId];
+  if (rawMembers) {
+    rawMembers.split(',').map((s) => s.trim()).filter(Boolean).forEach((nm) => {
+      let existing = state.members.find((m) => m.name.toLowerCase() === nm.toLowerCase());
+      if (!existing) {
+        existing = {
+          id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+          name: nm,
+          handle: `@${nm.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+          following: true,
+          avatar: {
+            skin: SKINS[Math.floor(Math.random() * SKINS.length)],
+            hair: HAIR_STYLES[Math.floor(Math.random() * HAIR_STYLES.length)],
+            hairColor: HAIR_COLORS[Math.floor(Math.random() * 3)],
+            shirt: SHIRTS[Math.floor(Math.random() * SHIRTS.length)],
+            mood: MOODS[Math.floor(Math.random() * MOODS.length)],
+            acc: 'none',
+            bg: BACKDROPS[Math.floor(Math.random() * BACKDROPS.length)],
+          },
+        };
+        state.members.push(existing);
+      }
+      if (!ids.includes(existing.id)) ids.push(existing.id);
+    });
+  }
+  const newG = { id: `g_${Date.now()}`, name, course, due, memberIds: ids, tasks: [] };
+  state.groups.push(newG);
+  state.activeGroupId = newG.id;
+  e.target.reset();
+  closeSheet('newGroupSheet');
+  save();
+  renderAll();
+  switchTab('groups');
+  toast(t('groupCreated'));
+});
+
+document.getElementById('addGroupTaskForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('newGroupTaskInput');
+  const title = inp.value.trim();
+  if (!title) return;
+  const g = getGroup();
+  g.tasks.push({ id: `gt_${Date.now()}`, title, ownerId: null, status: 'todo', due: `${g.due}T18:00` });
+  inp.value = '';
+  save();
+  renderGroups();
+});
+
+document.getElementById('addPersonalTaskForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('newPersonalTaskInput');
+  const dt = document.getElementById('newPersonalDueInput');
+  const title = inp.value.trim();
+  if (!title) return;
+  state.personalTasks.unshift({ id: `pt_${Date.now()}`, title, done: false, due: dt.value || '' });
+  inp.value = '';
+  dt.value = '';
+  save();
+  renderTasks();
+});
+
+document.getElementById('charNameInput').addEventListener('input', (e) => {
+  getMe().name = e.target.value.trim() || 'Raka';
+  document.getElementById('profileName').textContent = getMe().name;
+  save();
+  renderFeed();
+  renderGroups();
+});
+
+document.getElementById('openCamBtn').addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return toast(t('camFallback'));
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
+    const v = document.getElementById('camVideo');
+    v.srcObject = camStream;
+    v.hidden = false;
+    document.getElementById('camEmpty').hidden = true;
+    document.getElementById('camPreview').hidden = true;
+    document.getElementById('shutterBtn').hidden = false;
+    document.getElementById('retakeBtn').hidden = true;
+  } catch {
+    toast(t('camFallback'));
+  }
+});
+
+document.getElementById('shutterBtn').addEventListener('click', () => {
+  const v = document.getElementById('camVideo');
+  const c = document.getElementById('camCanvas');
+  c.width = v.videoWidth || 640;
+  c.height = v.videoHeight || 480;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  capturedImg = c.toDataURL('image/jpeg', 0.82);
+  stopCam();
+  const prev = document.getElementById('camPreview');
+  prev.src = capturedImg;
+  prev.hidden = false;
+  document.getElementById('retakeBtn').hidden = false;
+});
+
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    stopCam();
+    capturedImg = reader.result;
+    const prev = document.getElementById('camPreview');
+    prev.src = capturedImg;
+    prev.hidden = false;
+    document.getElementById('camEmpty').hidden = true;
+    document.getElementById('retakeBtn').hidden = false;
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('retakeBtn').addEventListener('click', resetCam);
+
+document.getElementById('postForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const [groupKey, taskTitle] = document.getElementById('postTaskSelect').value.split('::');
+  const caption = document.getElementById('postNote').value.trim();
+  const link = document.getElementById('postLink').value.trim();
+  if (!caption) return;
+
+  const songId = document.getElementById('postSongSelect').value;
+  const customSpotify = document.getElementById('postSpotifyUrl').value.trim();
+  let songObj = null;
+  if (customSpotify) {
+    songObj = { title: 'Spotify Track', artist: 'Open in Spotify', url: customSpotify };
+  } else if (songId) {
+    songObj = CURATED_SONGS.find((s) => s.id === songId) || null;
+  }
+  const nowMonth = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+
+  state.posts.unshift({
+    id: `p_${Date.now()}`,
+    authorId: state.userId,
+    groupId: groupKey === 'p' ? null : groupKey,
+    taskTitle,
+    caption,
+    imageData: capturedImg,
+    link,
+    timeLabel: state.lang === 'id' ? 'Baru saja' : 'Now',
+    month: nowMonth,
+    visibility: selectedPostPrivacy,
+    song: songObj,
+    taggedIds: [...selectedTagIds],
+    likes: 1,
+    liked: true,
+    reposts: 0,
+    reposted: false,
+    comments: [],
+  });
+
+  if (groupKey === 'p') {
+    const pt = state.personalTasks.find((x) => x.title === taskTitle);
+    if (pt) pt.done = true;
+  } else {
+    const g = state.groups.find((x) => x.id === groupKey);
+    const gt = g?.tasks.find((x) => x.title === taskTitle);
+    if (gt) gt.status = 'done';
+  }
+
+  if (!state.postedToday) { state.postedToday = true; state.streak += 1; }
+  e.target.reset();
+  closeSheet('postSheet');
+  save();
+  renderAll();
+  switchTab('feed');
+  triggerCelebrate(t('pikoPostTitle'), t('pikoPostSub'));
+});
+
+document.getElementById('closeCelebrateBtn').addEventListener('click', () => {
+  document.getElementById('celebrateOverlay').classList.remove('open');
+});
+document.getElementById('celebrateOverlay').addEventListener('click', (e) => {
+  if (e.target.id === 'celebrateOverlay') e.target.classList.remove('open');
+});
+
+document.getElementById('reminderTimeInput').addEventListener('change', (e) => {
+  state.reminderTime = e.target.value;
+  save();
+  updateNotifMeta();
+});
+
+document.getElementById('enableNotifBtn').addEventListener('click', async () => {
+  if (!('Notification' in window)) return;
+  const p = await Notification.requestPermission();
+  updateNotifMeta();
+  if (p === 'granted') {
+    new Notification('Bareng', { body: `Daily nudge set for ${state.reminderTime}` });
+  }
+});
+
+document.getElementById('resetBtn').addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEY);
+  state = clone(DEFAULT_STATE);
+  renderAll();
+  toast(t('resetToast'));
+});
+
+/* Auth, Onboarding & Account Settings Events */
+document.getElementById('loginGoogleBtn').addEventListener('click', () => {
+  state.accountEmail = 'raka@gmail.com';
+  startOnboarding();
+});
+document.getElementById('loginPhoneBtn').addEventListener('click', () => {
+  state.accountEmail = '+62 812 •••• 4821';
+  startOnboarding();
+});
+document.getElementById('authEmailForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const id = document.getElementById('authIdentifier').value.trim();
+  if (id) state.accountEmail = id;
+  startOnboarding();
+});
+document.getElementById('skipAuthBtn').addEventListener('click', () => {
+  state.signedIn = true;
+  state.onboarded = true;
+  save();
+  syncScreens();
+});
+document.getElementById('obLangBtn').addEventListener('click', () => {
+  state.lang = state.lang === 'en' ? 'id' : 'en';
+  save();
+  applyI18n();
+  renderOnboarding();
+});
+document.getElementById('obNextBtn').addEventListener('click', () => {
+  document.getElementById('obStep1').classList.remove('active');
+  document.getElementById('obStep2').classList.add('active');
+  document.getElementById('obDot1').classList.remove('active');
+  document.getElementById('obDot2').classList.add('active');
+  renderOnboarding();
+  requestAnimationFrame(() => window.Character3D?.resizeAll());
+});
+document.getElementById('obNameInput').addEventListener('input', (e) => {
+  getMe().name = e.target.value.trim() || 'Raka';
+  save();
+});
+document.getElementById('obFinishBtn').addEventListener('click', () => {
+  state.onboarded = true;
+  const focusTabMap = { groups: 'groups', study: 'feed', exams: 'tasks', side: 'feed' };
+  state.activeTab = focusTabMap[state.focus] || 'feed';
+  save();
+  renderAll();
+});
+document.getElementById('openSettingsBtn').addEventListener('click', () => {
+  closeSheet('settingsHubSheet');
+  document.getElementById('acctEmailDisplay').textContent = state.accountEmail || 'raka@campus.edu';
+  document.getElementById('settingsSheet').classList.add('open');
+});
+document.getElementById('openSettingsHubBtn').addEventListener('click', () => document.getElementById('settingsHubSheet').classList.add('open'));
+document.getElementById('openSettingsHubBtn2').addEventListener('click', () => document.getElementById('settingsHubSheet').classList.add('open'));
+document.getElementById('charRandomizeBtn').addEventListener('click', () => {
+  getMe().avatar.custom2D = null;
+  getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
+  save();
+  renderYou();
+  renderGroups();
+  renderFeed();
+});
+document.getElementById('openSelfieCamBtn').addEventListener('click', async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return toast(t('camFallback'));
+  try {
+    selfieStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    const vid = document.getElementById('selfieVideo');
+    vid.srcObject = selfieStream;
+    document.getElementById('selfieLiveWrap').style.display = 'block';
+  } catch {
+    toast(t('camFallback'));
+  }
+});
+
+document.getElementById('snapSelfieBtn').addEventListener('click', async () => {
+  const vid = document.getElementById('selfieVideo');
+  const c = document.createElement('canvas');
+  c.width = vid.videoWidth || 480;
+  c.height = vid.videoHeight || 480;
+  const ctx = c.getContext('2d');
+  ctx.translate(c.width, 0);
+  ctx.scale(-1, 1);
+  ctx.drawImage(vid, 0, 0, c.width, c.height);
+  stopSelfieCam();
+  const analyzed = await analyzeSelfieForTemplate(c.toDataURL('image/jpeg', 0.9));
+  const av = getMe().avatar;
+  av.rawPhoto = analyzed.rawPhoto;
+  av.skinHex = analyzed.skinHex;
+  av.hairHex = analyzed.hairHex;
+  av.bg = analyzed.bgHex;
+  av.useRealPhoto = false;
+  av.style = 'adventurer';
+  av.seed = `selfie_${Date.now().toString(36)}`;
+  save();
+  renderYou();
+  renderGroups();
+  renderFeed();
+  toast(t('selfieCreated'));
+});
+
+document.getElementById('cancelSelfieBtn').addEventListener('click', stopSelfieCam);
+
+document.getElementById('selfieAvatarInput').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    const analyzed = await analyzeSelfieForTemplate(reader.result);
+    const av = getMe().avatar;
+    av.rawPhoto = analyzed.rawPhoto;
+    av.skinHex = analyzed.skinHex;
+    av.hairHex = analyzed.hairHex;
+    av.bg = analyzed.bgHex;
+    av.useRealPhoto = false;
+    av.style = 'adventurer';
+    av.seed = `selfie_${Date.now().toString(36)}`;
+    save();
+    renderYou();
+    renderGroups();
+    renderFeed();
+    toast(t('selfieCreated'));
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('toggleGlassesBtn').addEventListener('click', () => {
+  getMe().avatar.glasses = !getMe().avatar.glasses;
+  getMe().avatar.useRealPhoto = false;
+  save(); renderYou(); renderGroups(); renderFeed();
+});
+document.getElementById('toggleHatBtn').addEventListener('click', () => {
+  getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
+  getMe().avatar.useRealPhoto = false;
+  save(); renderYou(); renderGroups(); renderFeed();
+});
+document.getElementById('useCleanPhotoBtn').addEventListener('click', () => {
+  getMe().avatar.useRealPhoto = !getMe().avatar.useRealPhoto;
+  save(); renderYou(); renderGroups(); renderFeed();
+});
+document.getElementById('obRandomizeBtn').addEventListener('click', () => {
+  getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
+  save();
+  renderOnboarding();
+});
+document.getElementById('connectSpotifyBtn').addEventListener('click', () => {
+  state.spotifyConnected = !state.spotifyConnected;
+  save();
+  renderYou();
+  toast(state.spotifyConnected ? 'Spotify connected' : 'Spotify disconnected');
+});
+
+/* Subtle interactive 3D parallax tilt on avatar cards */
+document.querySelectorAll('.avatar-studio-card').forEach((card) => {
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect();
+    const rx = ((e.clientY - r.top) / r.height - 0.5) * -14;
+    const ry = ((e.clientX - r.left) / r.width - 0.5) * 14;
+    card.style.transform = `perspective(520px) rotateX(${rx}deg) rotateY(${ry}deg) scale(1.03)`;
+  });
+  card.addEventListener('pointerleave', () => {
+    card.style.transform = '';
+  });
+});
+
+document.getElementById('openCharSheetBtn').addEventListener('click', () => {
+  renderYou();
+  document.getElementById('charSheet').classList.add('open');
+  requestAnimationFrame(() => window.Character3D?.resizeAll());
+});
+document.getElementById('hubEditCharBtn').addEventListener('click', () => {
+  closeSheet('settingsHubSheet');
+  renderYou();
+  document.getElementById('charSheet').classList.add('open');
+  requestAnimationFrame(() => window.Character3D?.resizeAll());
+});
+document.getElementById('charBioInput').addEventListener('input', (e) => {
+  state.bio = e.target.value;
+  document.getElementById('profileBio').textContent = state.bio;
+  save();
+});
+document.getElementById('commentForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const inp = document.getElementById('commentInput');
+  const text = inp.value.trim();
+  const post = state.posts.find((p) => p.id === activeCommentPostId);
+  if (!text || !post) return;
+  if (!post.comments) post.comments = [];
+  post.comments.push({ id: `c_${Date.now()}`, authorId: state.userId, text, time: state.lang === 'id' ? 'Baru saja' : 'Now' });
+  inp.value = '';
+  save();
+  renderCommentsSheet(activeCommentPostId);
+  renderFeed();
+});
+document.getElementById('passwordForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  e.target.reset();
+  closeSheet('settingsSheet');
+  toast(t('passUpdated'));
+});
+document.getElementById('signOutBtn').addEventListener('click', () => {
+  stopSongPreview();
+  stopCam();
+  stopSelfieCam();
+  closeSheet('settingsHubSheet');
+  state.signedIn = false;
+  save();
+  syncScreens();
+});
+
+function playSplash(showAuthAfter = false) {
+  const splash = document.getElementById('splashScreen');
+  if (!splash) return;
+  const mWrap = document.getElementById('splashMascot');
+  if (mWrap) mWrap.innerHTML = pikoSVG('happy');
+  clearTimeout(playSplash._t);
+  splash.classList.remove('hide');
+  splash.querySelectorAll('.splash-mascot,.sp-l,.splash-dot,.splash-cta').forEach((el) => {
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+  });
+  if (showAuthAfter) {
+    state.signedIn = false;
+    save();
+    syncScreens();
+  }
+  playSplash._t = setTimeout(() => {
+    splash.classList.add('hide');
+  }, 2600);
+}
+
+document.getElementById('splashScreen').addEventListener('click', () => {
+  clearTimeout(playSplash._t);
+  document.getElementById('splashScreen').classList.add('hide');
+});
+
+document.getElementById('replayIntroBtn').addEventListener('click', () => {
+  closeSheet('settingsHubSheet');
+  playSplash(true);
+});
+
+renderAll();
+playSplash(false);

@@ -605,6 +605,7 @@ const save = () => {
   } catch {
     toast(state.lang === 'id' ? 'Penyimpanan penuh — hapus beberapa foto lama' : 'Storage full — try smaller photos');
   }
+  if (typeof window.__paktSync === 'function') window.__paktSync(state);
 };
 const getMember = (id) => state.members.find((m) => m.id === id) || state.members[0];
 const getMe = () => getMember(state.userId);

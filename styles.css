@@ -2920,3 +2920,92 @@ button:active {
 .cam-btns-clean {
   justify-content: center;
 }
+
+/* Fix 3-column privacy segmented control on narrow phones */
+.seg-3 {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+}
+
+.seg-3 .seg-item {
+  min-width: 0;
+  padding: 6px 4px;
+  font-size: 0.74rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* Instagram-Style Spotify Music Picker Sheet */
+.sheet-tall {
+  min-height: 76dvh;
+}
+
+.music-trigger-row {
+  width: 100%;
+  border: 1px solid var(--line);
+  background: var(--subtle);
+  border-radius: 12px;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.86rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.music-trigger-left {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.music-icon-pill {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #1db954;
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+}
+
+.music-search-bar {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: var(--subtle);
+  border-radius: 999px;
+  padding: 7px 10px 7px 14px;
+  color: var(--muted);
+}
+
+.music-search-bar input {
+  flex: 1;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.9rem;
+  color: var(--ink);
+}
+
+.sp-result-row {
+  border: none;
+  background: transparent;
+  padding: 8px 4px;
+  border-radius: 12px;
+  gap: 12px;
+}
+
+.sp-result-row:hover,
+.sp-result-row:active {
+  background: var(--subtle);
+}
+
+.sp-art {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+}

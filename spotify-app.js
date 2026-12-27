@@ -192,6 +192,9 @@
         if (typeof state !== 'undefined' && state.posts[0]) {
           state.posts[0].song = chosen;
           if (typeof save === 'function') save();
+          if (window.paktFirebase?.updateSharedPost) {
+            window.paktFirebase.updateSharedPost(state.posts[0].id, { song: chosen });
+          }
           if (typeof renderFeed === 'function') renderFeed();
         }
       }, 80);

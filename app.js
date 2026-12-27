@@ -586,6 +586,10 @@ let lastTapTime = 0;
 let pendingPlanTasks = [];
 let editingPostId = null;
 let editingPostPrivacy = 'public';
+let viewingStoryUserId = null;
+let viewingStoryIdx = 0;
+let viewingStoryTimer = null;
+let viewingProfileUserId = null;
 
 function stopSelfieCam() {
   if (selfieStream) {
@@ -1093,8 +1097,8 @@ function renderHeader() {
 function renderFeed() {
   document.getElementById('storyStrip').innerHTML = state.members
     .map((m) => {
-      const hasPost = state.posts.some((p) => p.authorId === m.id);
-      return `<div class="story"><div class="story-ring ${hasPost ? 'active' : ''}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name)}</span></div>`;
+      const hasPost = state.posts.some((p) => p.authorId === m.id && p.visibility !== 'private');
+      return `<div class="story" data-open-story="${m.id}"><div class="story-ring ${hasPost ? 'active' : ''}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name || 'You')}</span></div>`;
     })
     .join('');
 
@@ -1139,7 +1143,7 @@ function renderFeed() {
             <article class="entry">
               ${repostBanner}
               <div class="entry-head">
-                <div class="entry-author">
+                <div class="entry-author" data-open-profile="${a.id}">
                   <div class="av-sm">${avatarWithWorkload(a)}</div>
                   <div>
                     <div class="entry-name">${esc(a.name)}<span class="entry-vibe">${esc(moodText)}</span>${visBadge}</div>
@@ -1674,6 +1678,12 @@ document.addEventListener('click', (e) => {
     return;
   }
 
+  const stOpen = e.target.closest('[data-open-story]');
+  if (stOpen) return openStoryViewer(stOpen.dataset.openStory);
+
+  const prOpen = e.target.closest('[data-open-profile]');
+  if (prOpen) return openUserProfile(prOpen.dataset.openProfile);
+
   const fol = e.target.closest('[data-follow]');
   if (fol) {
     const m = getMember(fol.dataset.follow);
@@ -1713,6 +1723,7 @@ document.addEventListener('click', (e) => {
     renderFeed();
     if (document.getElementById('socialSheet').classList.contains('open')) openSocial('following');
     if (document.getElementById('searchUsersSheet').classList.contains('open')) renderUserSearchResults(document.getElementById('userSearchInput').value);
+    if (document.getElementById('userProfileSheet').classList.contains('open') && viewingProfileUserId) openUserProfile(viewingProfileUserId);
     return;
   }
 
@@ -2049,6 +2060,71 @@ document.getElementById('fairSpinAllBtn').addEventListener('click', () => {
   triggerCelebrate(t('fairSpinDoneTitle'), t('fairSpinDoneSub'));
 });
 
+function openUserProfile(memberId) {
+  if (memberId === state.userId) return switchTab('you');
+  const m = getMember(memberId);
+  if (!m) return;
+  viewingProfileUserId = memberId;
+  document.getElementById('upHandle').textContent = m.handle || '@user';
+  document.getElementById('upAvatar').innerHTML = avatarWithWorkload(m);
+  document.getElementById('upName').textContent = m.name || 'Friend';
+  document.getElementById('upBio').textContent = m.bio || '';
+  const userPosts = state.posts.filter((p) => p.authorId === memberId && p.visibility !== 'private');
+  document.getElementById('upFollowers').textContent = m.followersCount ?? (m.following ? 1 : 0);
+  document.getElementById('upFollowing').textContent = m.followingCount ?? 0;
+  document.getElementById('upPostsCount').textContent = userPosts.length;
+  const fBtn = document.getElementById('upFollowBtn');
+  fBtn.textContent = m.following ? t('followingBtn') : m.requested ? (state.lang === 'id' ? 'Diminta' : 'Requested') : t('follow');
+  fBtn.dataset.follow = m.id;
+  fBtn.style.background = m.following || m.requested ? 'var(--subtle)' : 'var(--ink)';
+  fBtn.style.color = m.following || m.requested ? 'var(--ink)' : 'var(--bg)';
+  document.getElementById('upPostsGrid').innerHTML = userPosts.length
+    ? userPosts.map((p) => p.imageData
+      ? `<div class="pgrid-card"><img src="${p.imageData}" alt="" /></div>`
+      : `<div class="pgrid-card"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${esc(p.taskTitle)}</span></div>`).join('')
+    : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${state.lang === 'id' ? 'Belum ada update publik.' : 'No public updates yet.'}</p>`;
+  document.getElementById('userProfileSheet').classList.add('open');
+}
+
+function closeStoryViewer() {
+  clearTimeout(viewingStoryTimer);
+  document.getElementById('storyViewer').classList.remove('open');
+}
+
+function renderStoryFrame() {
+  const m = getMember(viewingStoryUserId);
+  const stories = state.posts.filter((p) => p.authorId === viewingStoryUserId && (p.visibility !== 'private' || viewingStoryUserId === state.userId));
+  if (!stories.length) {
+    closeStoryViewer();
+    return openUserProfile(viewingStoryUserId);
+  }
+  if (viewingStoryIdx >= stories.length) { closeStoryViewer(); return; }
+  const s = stories[viewingStoryIdx];
+  document.getElementById('svProgressBar').innerHTML = stories.map((_, i) =>
+    `<span class="sv-seg ${i < viewingStoryIdx ? 'done' : i === viewingStoryIdx ? 'active' : ''}"><span class="sv-seg-fill"></span></span>`
+  ).join('');
+  document.getElementById('svAvatar').innerHTML = avatarWithWorkload(m);
+  document.getElementById('svName').textContent = m.name || 'You';
+  document.getElementById('svTime').textContent = s.timeLabel || 'Now';
+  document.getElementById('svBody').innerHTML = s.imageData
+    ? `<img src="${s.imageData}" alt="" /><div class="sv-caption-bar">${esc(s.caption)}</div>`
+    : `<div class="eyebrow" style="color:rgba(255,255,255,0.65);margin-bottom:8px">${esc(s.taskTitle)}</div><div style="font-size:1.2rem;font-weight:700;line-height:1.35">${esc(s.caption)}</div>`;
+  clearTimeout(viewingStoryTimer);
+  viewingStoryTimer = setTimeout(() => { viewingStoryIdx += 1; renderStoryFrame(); }, 5000);
+}
+
+function openStoryViewer(memberId) {
+  viewingStoryUserId = memberId;
+  viewingStoryIdx = 0;
+  document.getElementById('storyViewer').classList.add('open');
+  renderStoryFrame();
+}
+
+document.getElementById('svCloseBtn')?.addEventListener('click', closeStoryViewer);
+document.getElementById('svBody')?.addEventListener('click', () => { viewingStoryIdx += 1; renderStoryFrame(); });
+document.getElementById('svAuthorBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
+document.getElementById('svViewProfileBtn')?.addEventListener('click', () => { closeStoryViewer(); openUserProfile(viewingStoryUserId); });
+
 /* Edit / Delete Post Handlers */
 document.getElementById('editPostForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -2121,7 +2197,7 @@ async function renderUserSearchResults(query = '') {
   box.innerHTML = list.length
     ? list
         .map((m) => `<div class="sheet-item">
-          <div class="sheet-item-left">
+          <div class="sheet-item-left" data-open-profile="${m.id}" style="cursor:pointer">
             <div class="av-sm">${avatarWithWorkload(m)}</div>
             <div>
               <div class="entry-name">${esc(m.name)}</div>

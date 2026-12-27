@@ -2147,6 +2147,13 @@ document.getElementById('briefFileInput').addEventListener('change', (e) => {
   reader.readAsText(file);
 });
 
+document.getElementById('briefTextInput').addEventListener('input', () => {
+  if (pendingBriefPdf) {
+    const val = document.getElementById('briefTextInput').value;
+    if (!val.startsWith('PDF attached:')) pendingBriefPdf = null;
+  }
+});
+
 document.getElementById('generatePlanBtn').addEventListener('click', async () => {
   const text = document.getElementById('briefTextInput').value.trim();
   if (!text && !pendingBriefPdf) {
@@ -2184,7 +2191,7 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
         })),
       }));
       renderPlanPreview();
-      toast(state.lang === 'id' ? `Dibuat oleh Gemini AI (${data.model || 'flash'})!` : `Crafted by Gemini AI (${data.model || 'flash'})!`);
+      toast(state.lang === 'id' ? `Dibuat oleh AI (${data.model || 'fast'})!` : `Crafted by AI (${data.model || 'fast'})!`);
       return;
     }
     const errMsg = data?.detail ? `${data.error}: ${data.detail}` : (data?.error || `HTTP ${res.status}`);
@@ -2195,7 +2202,7 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
     if (wrap && list) {
       wrap.style.display = 'block';
       document.getElementById('planTotalPts').textContent = 'AI error';
-      list.innerHTML = `<div class="plan-card" style="background:var(--bad-bg);color:var(--bad)"><div class="plan-card-title">Gemini AI belum merespons</div><div class="plan-desc" style="color:var(--bad)">${esc(err?.message || 'Unknown error')}</div></div>`;
+      list.innerHTML = `<div class="plan-card" style="background:var(--bad-bg);color:var(--bad)"><div class="plan-card-title">AI belum merespons</div><div class="plan-desc" style="color:var(--bad)">${esc(err?.message || 'Unknown error')}</div></div>`;
     }
     toast(state.lang === 'id' ? 'AI gagal — cek pesan merah di bawah' : 'AI failed — see error below');
   } finally {

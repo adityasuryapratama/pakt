@@ -1457,9 +1457,14 @@ function resetCam() {
 
 function openPostSheet(preselect = '') {
   const options = [
+    { label: state.lang === 'id' ? 'Update harian (Pribadi)' : 'Daily check-in (Personal)', value: 'p::Daily check-in' },
     ...state.personalTasks.map((x) => ({ label: x.title, value: `p::${x.title}` })),
     ...state.groups.flatMap((g) => g.tasks.map((x) => ({ label: `${g.course} · ${x.title}`, value: `${g.id}::${x.title}` }))),
   ];
+  // Also allow posting straight to a group even if it has no tasks yet
+  state.groups.forEach((g) => {
+    if (!g.tasks.length) options.push({ label: `${g.course} · ${g.name}`, value: `${g.id}::${g.name}` });
+  });
   document.getElementById('postTaskSelect').innerHTML = options
     .map((o) => `<option value="${esc(o.value)}" ${o.label.includes(preselect) && preselect ? 'selected' : ''}>${esc(o.label)}</option>`)
     .join('');
@@ -1472,8 +1477,10 @@ function openPostSheet(preselect = '') {
   document.getElementById('postSongSelect').innerHTML = `<option value="">— No track —</option>` +
     CURATED_SONGS.map((s) => `<option value="${s.id}">${esc(s.title)} — ${esc(s.artist)}</option>`).join('');
   document.getElementById('postSpotifyUrl').value = '';
-  document.getElementById('postTagChips').innerHTML = state.members
-    .filter((m) => m.id !== state.userId)
+  const friends = state.members.filter((m) => m.id !== state.userId);
+  const tagWrap = document.getElementById('postTagWrap');
+  if (tagWrap) tagWrap.style.display = friends.length ? 'block' : 'none';
+  document.getElementById('postTagChips').innerHTML = friends
     .map((m) => `<button class="opt" data-toggle-tag="${m.id}" type="button">@${esc(m.name.toLowerCase())}</button>`)
     .join('');
   document.getElementById('postSheet').classList.add('open');

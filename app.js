@@ -825,15 +825,20 @@ function renderPlanPreview() {
     .map((tk, idx) => {
       const cls = tk.level === 'heavy' ? 'w-heavy' : tk.level === 'med' ? 'w-med' : 'w-light';
       const lbl = tk.level === 'heavy' ? 'Heavy · 3' : tk.level === 'med' ? 'Med · 2' : 'Light · 1';
+      const subPreview = (tk.subtasks || []).length
+        ? `<div class="plan-sub-list">${tk.subtasks.map((s) => `<div class="plan-sub-row"><span>· ${esc(s.title)}</span>${s.due ? `<span class="subtask-due">${shortDate(`${s.due}T18:00`)}</span>` : ''}</div>`).join('')}</div>`
+        : '';
       return `<div class="plan-card">
                 <div class="plan-card-top">
                   <span class="plan-card-title">${esc(tk.title)}</span>
                   <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                    ${tk.due ? `<span class="milestone-due-pill">${shortDate(`${tk.due}T18:00`)}</span>` : ''}
                     <span class="weight-pill ${cls}">${lbl}</span>
                     <button class="plan-card-del" data-del-plan="${idx}" type="button" aria-label="Remove task">×</button>
                   </div>
                 </div>
                 <div class="plan-desc">${esc(tk.note)}</div>
+                ${subPreview}
               </div>`;
     })
     .join('');
@@ -1401,7 +1406,7 @@ function renderGroups() {
       const isExp = expandedTaskIds.has(task.id);
       const subHtml = isExp
         ? `<div class="subtask-box">
-             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><div class="subtask-main" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div><button class="subtask-del-btn" data-del-sub="${task.id}::${s.id}" type="button" aria-label="Delete step">×</button></div>`).join('')}
+             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><div class="subtask-main" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div>${s.due ? `<span class="subtask-due">${shortDate(`${s.due}T18:00`)}</span>` : ''}<button class="subtask-del-btn" data-del-sub="${task.id}::${s.id}" type="button" aria-label="Delete step">×</button></div>`).join('')}
              <form class="subtask-add-row" data-add-sub-form="${task.id}">
                <input type="text" placeholder="${state.lang === 'id' ? '+ Tambah sub-bab...' : '+ Add sub-step...'}" required />
                <button type="submit">+</button>
@@ -2558,21 +2563,49 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
         pdfName: payloadName,
         memberCount: g ? Math.max(1, g.memberIds.length) : 3,
         lang: state.lang,
+        groupDue: g?.due || '',
+        today: new Date().toISOString().slice(0, 10),
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && Array.isArray(data.tasks) && data.tasks.length) {
-      pendingPlanTasks = data.tasks.map((tk, i) => ({
-        title: String(tk.title || 'Task').slice(0, 72),
-        level: ['light', 'med', 'heavy'].includes(tk.level) ? tk.level : 'med',
-        pts: Number(tk.pts) || (tk.level === 'heavy' ? 3 : tk.level === 'light' ? 1 : 2),
-        note: String(tk.note || ''),
-        subtasks: (Array.isArray(tk.subtasks) ? tk.subtasks : []).map((st, idx) => ({
-          id: `st_${Date.now()}_${i}_${idx}`,
-          title: String(st),
-          done: false,
-        })),
-      }));
+      const todayIso = new Date().toISOString().slice(0, 10);
+      const startMs = new Date(`${todayIso}T12:00:00`).getTime();
+      const rawEndMs = g?.due ? new Date(`${g.due}T12:00:00`).getTime() : startMs + 7 * 86400000;
+      // Leave a 1-day anti-deadliner buffer when timeline >= 2 days
+      const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
+      const totalTasks = data.tasks.length;
+      const validIsoDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim()) ? d.trim() : '';
+      const spreadDate = (idx, count, fromMs, toMs) => {
+        if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
+        const ratio = idx / (count - 1);
+        return new Date(fromMs + Math.round((toMs - fromMs) * ratio)).toISOString().slice(0, 10);
+      };
+
+      pendingPlanTasks = data.tasks.map((tk, i) => {
+        const taskDue = validIsoDate(tk.due) || spreadDate(i, totalTasks, startMs, endMs);
+        const prevDueMs = i === 0 ? startMs : new Date(`${spreadDate(i - 1, totalTasks, startMs, endMs)}T12:00:00`).getTime();
+        const taskDueMs = new Date(`${taskDue}T12:00:00`).getTime();
+        const rawSubs = Array.isArray(tk.subtasks) ? tk.subtasks : [];
+        return {
+          title: String(tk.title || 'Task').slice(0, 72),
+          level: ['light', 'med', 'heavy'].includes(tk.level) ? tk.level : 'med',
+          pts: Number(tk.pts) || (tk.level === 'heavy' ? 3 : tk.level === 'light' ? 1 : 2),
+          due: taskDue,
+          note: String(tk.note || ''),
+          subtasks: rawSubs.map((st, idx) => {
+            const stTitle = typeof st === 'object' && st ? String(st.title || '') : String(st || '');
+            const stDue = (typeof st === 'object' && validIsoDate(st.due))
+              || spreadDate(idx, rawSubs.length, Math.min(prevDueMs, taskDueMs), taskDueMs);
+            return {
+              id: `st_${Date.now()}_${i}_${idx}`,
+              title: stTitle || `Step ${idx + 1}`,
+              due: stDue,
+              done: false,
+            };
+          }),
+        };
+      });
       renderPlanPreview();
       toast(state.lang === 'id' ? `Dibuat oleh AI (${data.model || 'fast'})!` : `Crafted by AI (${data.model || 'fast'})!`);
       return;
@@ -2606,7 +2639,7 @@ document.getElementById('applyAndSpinPlanBtn').addEventListener('click', () => {
       subtasks: tk.subtasks || [],
       ownerId: null,
       status: 'todo',
-      due: `${g.due}T18:00`,
+      due: `${tk.due || g.due}T18:00`,
     });
   });
   runFairSpinAll(g);

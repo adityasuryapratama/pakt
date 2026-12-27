@@ -77,8 +77,17 @@
     .pd-fullscreen-overlay.is-closing .pd-viewer{animation:pdOut .22s cubic-bezier(.4,0,1,1) forwards!important}
     .pgrid-card,.g-chip,.tf-pill,.st-pill,.solid-btn,.ghost-btn,.dash-stat-card,.acct-row,.tab-btn,.fab-btn{transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s ease,background .18s ease}
     .pgrid-card:active,.solid-btn:active,.ghost-btn:active,.st-pill:active,.g-chip:active,.acct-row:active,.fab-btn:active{transform:scale(.94)}
-    .cam-frame{aspect-ratio:1/1!important;max-width:320px!important;width:100%!important;margin:0 auto!important;border-radius:18px!important;background:#0d0d0c!important}
+    .cam-frame{aspect-ratio:1/1!important;max-width:320px!important;width:100%!important;margin:0 auto!important;border-radius:18px!important;background:#0d0d0c!important;position:relative!important;overflow:hidden!important}
     .cam-frame video,.cam-frame img,.cam-frame #camPreview{width:100%!important;height:100%!important;object-fit:cover!important}
+    .cam-split-guide{position:absolute;inset:0;pointer-events:none;z-index:2;display:grid;grid-template-columns:1fr 1fr}
+    .cam-split-guide .sg-pane{display:flex;align-items:flex-end;justify-content:center;padding-bottom:12px;font-size:.72rem;font-weight:700;letter-spacing:.02em;color:rgba(255,255,255,.88);text-shadow:0 1px 6px rgba(0,0,0,.6)}
+    .cam-split-guide .sg-pane.is-dim{background:rgba(10,10,10,.58);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+    .cam-split-guide .sg-pane:first-child{border-right:1.5px solid rgba(255,255,255,.35)}
+    .cam-first-half{position:absolute!important;top:0!important;bottom:0!important;width:50%!important;height:100%!important;object-fit:cover!important;z-index:3!important}
+    .cam-first-half.left{left:0!important;right:auto!important;border-right:1.5px solid rgba(255,255,255,.35)}
+    .cam-first-half.right{right:0!important;left:auto!important;border-left:1.5px solid rgba(255,255,255,.35)}
+    #camVideo.half-left{position:absolute!important;left:0!important;top:0!important;width:50%!important;height:100%!important;object-fit:cover!important}
+    #camVideo.half-right{position:absolute!important;left:50%!important;top:0!important;width:50%!important;height:100%!important;object-fit:cover!important}
     .entry-media.is-photo,.pgrid-card,.pd-slide{aspect-ratio:1/1!important;border-radius:18px;overflow:hidden}
     .entry-media.is-photo img,.pgrid-card img,.pd-slide img{width:100%!important;height:100%!important;object-fit:cover!important;display:block}
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
@@ -478,6 +487,11 @@
       <form class="sheet-content" id="postForm">
         <div class="cam-frame" id="postCamFrame">
           <video id="camVideo" autoplay playsinline muted hidden></video>
+          <img id="camFirstHalf" class="cam-first-half left" alt="" hidden />
+          <div class="cam-split-guide" id="camSplitGuide" hidden>
+            <div class="sg-pane" id="sgLeft">Front</div>
+            <div class="sg-pane is-dim" id="sgRight">Back next</div>
+          </div>
           <img id="camPreview" alt="Preview" hidden />
           <div class="cam-empty" id="camEmpty">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
@@ -1119,7 +1133,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=50"></script>
+  <script src="app.js?v=51"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

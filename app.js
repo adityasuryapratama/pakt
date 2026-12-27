@@ -2042,6 +2042,7 @@ async function startPostCamera(facing = camFacing) {
     document.getElementById('retakeBtn').hidden = true;
     document.getElementById('camHud')?.removeAttribute('hidden');
     document.getElementById('camDualBtn')?.classList.toggle('active', dualCamMode);
+    if (typeof updateDualGuide === 'function') updateDualGuide();
     return true;
   } catch {
     document.getElementById('openCamBtn').hidden = false;
@@ -3744,12 +3745,42 @@ document.getElementById('charNameInput').addEventListener('input', (e) => {
   renderGroups();
 });
 
+function updateDualGuide() {
+  const v = document.getElementById('camVideo');
+  const guide = document.getElementById('camSplitGuide');
+  const firstHalf = document.getElementById('camFirstHalf');
+  const sgL = document.getElementById('sgLeft');
+  const sgR = document.getElementById('sgRight');
+  if (!v || !guide) return;
+  const isLive = !v.hidden && camStream;
+  if (!isLive || !dualCamMode) {
+    v.classList.remove('half-left', 'half-right');
+    guide.hidden = true;
+    if (firstHalf) firstHalf.hidden = true;
+    return;
+  }
+  const showingSelfie = camFacing === 'user';
+  v.classList.toggle('half-left', showingSelfie);
+  v.classList.toggle('half-right', !showingSelfie);
+  guide.hidden = false;
+  if (sgL && sgR) {
+    sgL.textContent = state.lang === 'id' ? 'Depan' : 'Front';
+    sgR.textContent = state.lang === 'id' ? 'Belakang' : 'Back';
+    sgL.classList.toggle('is-dim', !showingSelfie && (!firstHalf || firstHalf.hidden));
+    sgR.classList.toggle('is-dim', showingSelfie && (!firstHalf || firstHalf.hidden));
+  }
+}
+
 document.getElementById('openCamBtn').addEventListener('click', () => startPostCamera(camFacing));
-document.getElementById('camFlipBtn').addEventListener('click', () => startPostCamera(camFacing === 'environment' ? 'user' : 'environment'));
+document.getElementById('camFlipBtn').addEventListener('click', async () => {
+  await startPostCamera(camFacing === 'environment' ? 'user' : 'environment');
+  updateDualGuide();
+});
 document.getElementById('camDualBtn').addEventListener('click', (e) => {
   dualCamMode = !dualCamMode;
   e.currentTarget.classList.toggle('active', dualCamMode);
-  toast(dualCamMode ? 'Dual Cam ON (Back + Front)' : 'Single Cam');
+  updateDualGuide();
+  toast(dualCamMode ? 'Dual Cam ON (1:1 Split)' : 'Single Cam');
 });
 
 function captureFrameCanvas(videoEl, mirror = false) {
@@ -3796,15 +3827,34 @@ document.getElementById('shutterBtn').addEventListener('click', async () => {
     return;
   }
 
-  // Snapchat-style 1:1 Side-by-Side Dual Cam (left = selfie, right = back cam!)
+  // Snapchat-style 1:1 Side-by-Side Dual Cam:
+  // Freeze first shot in its exact 1:2 half, auto-flip to opposite half live, then merge 900x900!
   const cd = document.getElementById('camCountdown');
+  const firstHalfEl = document.getElementById('camFirstHalf');
+  const guideEl = document.getElementById('camSplitGuide');
   const firstFacing = camFacing;
   const nextFacing = firstFacing === 'environment' ? 'user' : 'environment';
-  cd.textContent = nextFacing === 'user' ? 'Selfie in 1s…' : 'Back in 1s…';
+
+  if (firstHalfEl) {
+    const halfCanvas = document.createElement('canvas');
+    halfCanvas.width = 450;
+    halfCanvas.height = 900;
+    drawCoverImage(halfCanvas.getContext('2d'), mainFrame, 0, 0, 450, 900);
+    firstHalfEl.src = halfCanvas.toDataURL('image/jpeg', 0.85);
+    firstHalfEl.classList.toggle('left', firstFacing === 'user');
+    firstHalfEl.classList.toggle('right', firstFacing !== 'user');
+    firstHalfEl.hidden = false;
+  }
+
+  cd.textContent = nextFacing === 'user'
+    ? (state.lang === 'id' ? 'Kamera depan 1.2d…' : 'Front cam in 1.2s…')
+    : (state.lang === 'id' ? 'Kamera belakang 1.2d…' : 'Back cam in 1.2s…');
   cd.hidden = false;
   const ok = await startPostCamera(nextFacing);
   if (!ok) {
     cd.hidden = true;
+    if (firstHalfEl) firstHalfEl.hidden = true;
+    if (guideEl) guideEl.hidden = true;
     const sq = document.createElement('canvas');
     sq.width = 900;
     sq.height = 900;
@@ -3816,7 +3866,7 @@ document.getElementById('shutterBtn').addEventListener('click', async () => {
     document.getElementById('retakeBtn').hidden = false;
     return;
   }
-  await new Promise((r) => setTimeout(r, 950));
+  await new Promise((r) => setTimeout(r, 1200));
   const secondFrame = captureFrameCanvas(document.getElementById('camVideo'), nextFacing === 'user');
   const selfieFrame = firstFacing === 'user' ? mainFrame : secondFrame;
   const backFrame = firstFacing === 'environment' ? mainFrame : secondFrame;
@@ -3827,11 +3877,13 @@ document.getElementById('shutterBtn').addEventListener('click', async () => {
   const octx = out.getContext('2d');
   drawCoverImage(octx, selfieFrame, 0, 0, 450, 900);
   drawCoverImage(octx, backFrame, 450, 0, 450, 900);
-  // Subtle clean seam line between halves
   octx.fillStyle = 'rgba(255,255,255,0.22)';
   octx.fillRect(449, 0, 2, 900);
 
   capturedImg = out.toDataURL('image/jpeg', 0.84);
+  if (firstHalfEl) firstHalfEl.hidden = true;
+  if (guideEl) guideEl.hidden = true;
+  cd.hidden = true;
   stopCam();
   prev.src = capturedImg;
   prev.hidden = false;

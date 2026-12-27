@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=10" />
 </head>
 <body>
   <div class="app">
@@ -355,22 +355,27 @@
         <button class="x-btn" data-close="postSheet" type="button" aria-label="Close">✕</button>
       </div>
       <form class="sheet-content" id="postForm">
-        <div class="cam-frame">
+        <div class="cam-frame" id="postCamFrame">
           <video id="camVideo" autoplay playsinline muted hidden></video>
           <img id="camPreview" alt="Preview" hidden />
           <div class="cam-empty" id="camEmpty">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>
             <span data-i18n="camPrompt">Snap a quick proof photo</span>
           </div>
+          <div class="cam-hud" id="camHud" hidden>
+            <button class="cam-hud-pill" id="camFlipBtn" type="button" title="Switch camera">↻</button>
+            <button class="cam-hud-pill" id="camDualBtn" type="button" title="BeReal Dual Cam">Dual</button>
+          </div>
+          <div class="cam-countdown" id="camCountdown" hidden>Front in 1…</div>
           <canvas id="camCanvas" hidden></canvas>
         </div>
 
-        <div class="cam-btns">
-          <button class="ghost-btn" id="openCamBtn" type="button" data-i18n="openCam">Camera</button>
+        <div class="cam-btns cam-btns-clean">
           <button class="solid-btn" id="shutterBtn" type="button" hidden data-i18n="snapBtn">Snap</button>
+          <button class="ghost-btn" id="openCamBtn" type="button" data-i18n="openCam">Open camera</button>
           <label class="ghost-btn" style="cursor:pointer">
-            <span data-i18n="uploadBtn">Upload</span>
-            <input type="file" id="fileInput" accept="image/*" capture="environment" hidden />
+            <span data-i18n="fromGalleryBtn">Gallery</span>
+            <input type="file" id="fileInput" accept="image/*" hidden />
           </label>
           <button class="ghost-btn" id="retakeBtn" type="button" hidden data-i18n="retakeBtn">Retake</button>
         </div>
@@ -733,7 +738,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'pakt_v2';
+const STORAGE_KEY = 'pakt_live_v1';
 
 const AVATAR_STYLES = [
   { id: 'adventurer', label: 'Illustrated' },
@@ -259,7 +259,7 @@ const I18N = {
     orSingleSpin: 'Or spin one task',
     fairSpinDoneTitle: 'Fairly split!',
     fairSpinDoneSub: 'Everyone got a balanced load. Let’s build.',
-    resetDemo: 'Reset workspace',
+    resetDemo: 'Clear local data',
     navFeed: 'Feed',
     navGroups: 'Groups',
     navTasks: 'Today',
@@ -443,7 +443,7 @@ const I18N = {
     orSingleSpin: 'Atau spin 1 tugas saja',
     fairSpinDoneTitle: 'Terbagi adil!',
     fairSpinDoneSub: 'Beban kerja semua anggota seimbang. Gas mulai!',
-    resetDemo: 'Reset tampilan',
+    resetDemo: 'Hapus data lokal',
     navFeed: 'Feed',
     navGroups: 'Grup',
     navTasks: 'Hari ini',
@@ -509,181 +509,33 @@ const DEFAULT_STATE = {
   defaultPrivacy: 'public',
   spotifyConnected: false,
   selectedProfileMonth: 'all',
-  signedIn: true,
-  onboarded: true,
+  signedIn: false,
+  onboarded: false,
   focus: 'groups',
-  accountEmail: 'raka@campus.edu',
+  accountEmail: '',
   userId: 'u_me',
-  streak: 4,
+  streak: 0,
   postedToday: false,
-  followersCount: 14,
+  followersCount: 0,
   reminderTime: '20:00',
   activeTab: 'feed',
   activeProfileTab: 'posts',
-  activeGroupId: 'g1',
+  activeGroupId: null,
   feedFilter: 'all',
-  bio: 'Wrapping up studio week. Always down for coffee.',
+  bio: '',
   members: [
     {
-      id: 'u_me', name: 'Raka', handle: '@raka', following: true,
-      avatar: { skin: '#EAB996', hair: 'short', hairColor: '#1E1D1B', shirt: '#262624', mood: 'focus', acc: 'glasses', bg: '#E8ECF2' },
-    },
-    {
-      id: 'u_nisa', name: 'Nisa', handle: '@nisa', following: true,
-      avatar: { skin: '#F7D5BA', hair: 'bob', hairColor: '#4A3122', shirt: '#4E6B5C', mood: 'smile', acc: 'none', bg: '#E8EFEA' },
-    },
-    {
-      id: 'u_bima', name: 'Bima', handle: '@bima', following: true,
-      avatar: { skin: '#D2976E', hair: 'curly', hairColor: '#1E1D1B', shirt: '#4B5D73', mood: 'calm', acc: 'headphones', bg: '#EFECE4' },
-    },
-    {
-      id: 'u_sela', name: 'Sela', handle: '@sela', following: false,
-      avatar: { skin: '#F7D5BA', hair: 'bun', hairColor: '#1E1D1B', shirt: '#C9C4B8', mood: 'tired', acc: 'glasses', bg: '#ECE8F0' },
-    },
-    {
-      id: 'u_dimas', name: 'Dimas', handle: '@dimas', following: false,
-      avatar: { skin: '#EAB996', hair: 'wavy', hairColor: '#4A3122', shirt: '#935648', mood: 'calm', acc: 'cap', bg: '#F3E9E6' },
-    },
-    {
-      id: 'u_hana', name: 'Hana', handle: '@hana', following: true,
-      avatar: { skin: '#F7D5BA', hair: 'wavy', hairColor: '#1E1D1B', shirt: '#4B5D73', mood: 'smile', acc: 'none', bg: '#E8ECF2' },
-    },
-    {
-      id: 'u_leo', name: 'Leo', handle: '@leo', following: false,
-      avatar: { skin: '#D2976E', hair: 'short', hairColor: '#4A3122', shirt: '#E54D2E', mood: 'focus', acc: 'cap', bg: '#F3E9E6' },
+      id: 'u_me',
+      name: 'You',
+      handle: '@you',
+      following: true,
+      avatar: { style: 'adventurer', seed: 'pakt_new', bg: '#EFECE4', glasses: false },
     },
   ],
-  groups: [
-    {
-      id: 'g1',
-      name: 'Studio Project',
-      course: 'DES301',
-      due: '2027-01-14',
-      memberIds: ['u_me', 'u_nisa', 'u_bima', 'u_sela', 'u_dimas'],
-      tasks: [
-        { id: 't1', title: 'Summarize 5 student interviews', ownerId: 'u_nisa', status: 'done', due: '2027-01-04T19:00' },
-        { id: 't2', title: 'Low-fi screen sketches', ownerId: 'u_bima', status: 'done', due: '2027-01-06T20:00' },
-        { id: 't3', title: 'Polish final critique deck', ownerId: 'u_me', status: 'doing', due: '2027-01-09T21:00' },
-        { id: 't4', title: 'Write 2-min demo intro', ownerId: null, status: 'todo', due: '2027-01-12T18:00' },
-        { id: 't5', title: 'Rehearse Q&A slides', ownerId: null, status: 'todo', due: '2027-01-13T19:00' },
-      ],
-    },
-    {
-      id: 'g2',
-      name: 'Algo Lab',
-      course: 'CS204',
-      due: '2027-01-19',
-      memberIds: ['u_me', 'u_hana', 'u_leo'],
-      tasks: [
-        { id: 't21', title: 'Run runtime benchmark graphs', ownerId: 'u_hana', status: 'done', due: '2027-01-10T20:00' },
-        { id: 't22', title: 'Draft complexity analysis', ownerId: 'u_leo', status: 'stuck', due: '2027-01-14T22:00' },
-        { id: 't23', title: 'Clean & submit final PDF', ownerId: null, status: 'todo', due: '2027-01-18T18:00' },
-      ],
-    },
-    {
-      id: 'g3',
-      name: 'Macro Essay',
-      course: 'ECON201',
-      due: '2027-01-25',
-      memberIds: ['u_me', 'u_nisa', 'u_leo'],
-      tasks: [
-        { id: 't31', title: 'Pull 2020–2025 CPI tables', ownerId: 'u_nisa', status: 'doing', due: '2027-01-15T17:00' },
-        { id: 't32', title: 'Write intro & thesis', ownerId: null, status: 'todo', due: '2027-01-20T19:00' },
-      ],
-    },
-  ],
-  personalTasks: [
-    { id: 'pt1', title: 'Read chapter 4 before lecture', done: false, due: '2026-12-27T20:00' },
-    { id: 'pt2', title: 'Review Figma flow with Nisa', done: false, due: '2026-12-28T14:00' },
-    { id: 'pt3', title: 'Clean up midterm notes', done: true, due: '2026-12-26T19:00' },
-  ],
-  posts: [
-    {
-      id: 'p1',
-      authorId: 'u_nisa',
-      groupId: 'g1',
-      taskTitle: 'Summarize 5 student interviews',
-      caption: 'Wrapped all 5 notes. Honestly relieved we did this early instead of scrambling at 1am.',
-      imageData: null,
-      link: 'https://docs.google.com',
-      timeLabel: '2h',
-      month: 'Dec 2026',
-      visibility: 'public',
-      song: { title: 'Backburner', artist: 'NIKI', url: 'https://open.spotify.com/search/NIKI%20Backburner' },
-      taggedIds: ['u_me', 'u_bima'],
-      likes: 6,
-      liked: true,
-      reposts: 2,
-      reposted: false,
-      comments: [
-        { id: 'c1', authorId: 'u_bima', text: 'Huge save, thank you 🙏', time: '1h' },
-        { id: 'c2', authorId: 'u_me', text: 'Using this for the slide deck tonight!', time: '42m' },
-      ],
-    },
-    {
-      id: 'p2',
-      authorId: 'u_hana',
-      groupId: 'g2',
-      taskTitle: 'Run runtime benchmark graphs',
-      caption: 'Locked in for 90 mins straight — charts finally look clean enough to put on the deck.',
-      imageData: null,
-      link: '',
-      timeLabel: '4h',
-      month: 'Dec 2026',
-      visibility: 'followers',
-      song: { title: 'Pink + White', artist: 'Frank Ocean', url: 'https://open.spotify.com/search/Frank%20Ocean%20Pink%20White' },
-      taggedIds: ['u_leo'],
-      likes: 5,
-      liked: false,
-      reposts: 1,
-      reposted: true,
-      comments: [
-        { id: 'c3', authorId: 'u_leo', text: 'Cleaner than mine ngl', time: '2h' },
-      ],
-    },
-    {
-      id: 'p3',
-      authorId: 'u_me',
-      groupId: null,
-      taskTitle: 'Midterm study outline',
-      caption: 'Mapped out every chapter before break so January hurts less.',
-      imageData: null,
-      link: '',
-      timeLabel: 'Nov 18',
-      month: 'Nov 2026',
-      visibility: 'public',
-      song: { title: 'lofi study beats', artist: 'Spotify Focus', url: 'https://open.spotify.com/search/lofi%20study%20beats' },
-      taggedIds: [],
-      likes: 4,
-      liked: false,
-      reposts: 0,
-      reposted: false,
-      comments: [],
-    },
-    {
-      id: 'p4',
-      authorId: 'u_me',
-      groupId: null,
-      taskTitle: 'Private reflection note',
-      caption: 'Felt behind this week, taking it one small task at a time.',
-      imageData: null,
-      link: '',
-      timeLabel: 'Oct 29',
-      month: 'Oct 2026',
-      visibility: 'private',
-      song: { title: 'beside you', artist: 'keshi', url: 'https://open.spotify.com/search/keshi%20beside%20you' },
-      taggedIds: [],
-      likes: 0,
-      liked: false,
-      reposts: 0,
-      reposted: false,
-      comments: [],
-    },
-  ],
-  notifications: [
-    { id: 'n1', text: 'Leo got stuck on "Draft complexity analysis" in Algo Lab.', time: '1h' },
-    { id: 'n2', text: 'Studio Project deadline is coming up on Jan 14.', time: 'Today' },
-  ],
+  groups: [],
+  personalTasks: [],
+  posts: [],
+  notifications: [],
 };
 
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -1303,6 +1155,20 @@ const ST_KEY = { todo: 'stTodo', doing: 'stDoing', stuck: 'stStuck', done: 'stDo
 
 function renderGroups() {
   const g = getGroup();
+  if (!g) {
+    document.getElementById('groupChips').innerHTML = '';
+    document.getElementById('activeGroupCourse').textContent = 'START HERE';
+    document.getElementById('activeGroupName').textContent = state.lang === 'id' ? 'Belum ada grup' : 'No groups yet';
+    document.getElementById('activeGroupDue').textContent = state.lang === 'id' ? 'Tekan + Baru untuk membuat kelompok pertamamu.' : 'Tap + New to start your first group.';
+    document.getElementById('activeGroupBar').style.width = '0%';
+    document.getElementById('activeGroupRoster').innerHTML = '';
+    document.getElementById('activeGroupProgress').textContent = '0/0';
+    document.getElementById('groupTaskRows').innerHTML = `<p class="meta" style="padding:14px 0">${state.lang === 'id' ? 'Belum ada tugas. Buat grup lalu pakai Auto-split!' : 'No tasks yet. Create a group and try Auto-split.'}</p>`;
+    document.getElementById('pikoStripSvg').innerHTML = pikoSVG('idle');
+    document.getElementById('pikoStateTag').textContent = '';
+    document.getElementById('pikoStripMsg').textContent = state.lang === 'id' ? 'Buat grup pertamamu, lalu bagikan tugas bareng!' : 'Start a group and split your first project fairly.';
+    return;
+  }
   document.getElementById('groupChips').innerHTML = state.groups
     .map((x) => `<button class="g-chip ${x.id === g.id ? 'active' : ''}" data-select-group="${x.id}" type="button">${esc(x.name)}</button>`)
     .join('');
@@ -1559,6 +1425,7 @@ function drawWheel() {
 
 function openSpinSheet() {
   const g = getGroup();
+  if (!g) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
   renderFairSummary(g);
   const open = g.tasks.filter((x) => !x.ownerId);
   const src = open.length ? open : g.tasks;
@@ -1933,10 +1800,11 @@ document.getElementById('pikoStrip').addEventListener('click', () => {
 });
 
 document.getElementById('openPlanBtn').addEventListener('click', () => {
+  if (!getGroup()) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
   document.getElementById('planSheet').classList.add('open');
 });
 
-document.getElementById('fillSampleBriefBtn').addEventListener('click', () => {
+document.getElementById('fillSampleBriefBtn')?.addEventListener('click', () => {
   document.getElementById('briefTextInput').value = state.lang === 'id'
     ? `Bab 1 Pendahuluan & rumusan masalah
 Bab 2 Riset lapangan & wawancara 5 mahasiswa
@@ -2017,6 +1885,7 @@ document.getElementById('fairSpinAllBtn').addEventListener('click', () => {
 
 document.getElementById('openInviteBtn').addEventListener('click', () => {
   const g = getGroup();
+  if (!g) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
   const code = `${g.course.toLowerCase().replace(/[^a-z0-9]/g, '')}-${g.id}`;
   const url = `https://pakt.app/join/${code}`;
   document.getElementById('inviteUrlText').textContent = url;
@@ -2138,8 +2007,8 @@ document.getElementById('addGroupTaskForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const inp = document.getElementById('newGroupTaskInput');
   const title = inp.value.trim();
-  if (!title) return;
   const g = getGroup();
+  if (!title || !g) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
   g.tasks.push({ id: `gt_${Date.now()}`, title, ownerId: null, status: 'todo', due: `${g.due}T18:00` });
   inp.value = '';
   save();
@@ -2314,7 +2183,7 @@ document.getElementById('authEmailForm').addEventListener('submit', (e) => {
   if (id) state.accountEmail = id;
   startOnboarding();
 });
-document.getElementById('skipAuthBtn').addEventListener('click', () => {
+document.getElementById('skipAuthBtn')?.addEventListener('click', () => {
   state.signedIn = true;
   state.onboarded = true;
   save();

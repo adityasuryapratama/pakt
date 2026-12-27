@@ -1175,10 +1175,29 @@ function memberStatusInGroup(group, memberId) {
   return 'doing';
 }
 
+const TAB_ORDER = { feed: 0, groups: 1, tasks: 2, you: 3 };
 function switchTab(tab) {
+  const prevTab = state.activeTab;
+  if (prevTab === tab) {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const prevIdx = TAB_ORDER[prevTab] ?? 0;
+  const nextIdx = TAB_ORDER[tab] ?? 0;
+  const dirCls = nextIdx >= prevIdx ? 'dir-right' : 'dir-left';
   state.activeTab = tab;
-  document.querySelectorAll('.view').forEach((v) => v.classList.toggle('active', v.id === `view-${tab}`));
+  document.querySelectorAll('.view').forEach((v) => {
+    v.classList.remove('dir-left', 'dir-right');
+    const isTarget = v.id === `view-${tab}`;
+    v.classList.toggle('active', isTarget);
+    if (isTarget) {
+      // Reflow once so repeated directional slides always animate cleanly
+      void v.offsetWidth;
+      v.classList.add(dirCls);
+    }
+  });
   document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  window.scrollTo({ top: 0 });
   save();
 }
 
@@ -2066,7 +2085,13 @@ function openPostSheet(preselect = '') {
 function closeSheet(id) {
   if (id === 'postSheet') stopCam();
   if (id === 'charSheet') stopSelfieCam();
-  document.getElementById(id).classList.remove('open');
+  const el = document.getElementById(id);
+  if (!el || !el.classList.contains('open')) return;
+  clearTimeout(el._closeTid);
+  el.classList.add('is-closing');
+  el._closeTid = setTimeout(() => {
+    el.classList.remove('open', 'is-closing');
+  }, 210);
 }
 
 function openSocial(mode) {

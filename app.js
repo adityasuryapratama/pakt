@@ -146,6 +146,7 @@ const I18N = {
     enableBtn: 'Turn on',
     characterLabel: 'Your character',
     liveLabel: 'Shows up everywhere',
+    yourNamePh: 'Enter your name',
     nameLabel: 'Name',
     skinLabel: 'Skin',
     hairStyleLabel: 'Hair',
@@ -330,6 +331,7 @@ const I18N = {
     enableBtn: 'Aktifkan',
     characterLabel: 'Karakter kamu',
     liveLabel: 'Langsung kelihatan di grup',
+    yourNamePh: 'Tulis namamu',
     nameLabel: 'Nama',
     skinLabel: 'Kulit',
     hairStyleLabel: 'Rambut',
@@ -526,8 +528,8 @@ const DEFAULT_STATE = {
   members: [
     {
       id: 'u_me',
-      name: 'You',
-      handle: '@you',
+      name: '',
+      handle: '@me',
       following: true,
       avatar: { style: 'adventurer', seed: 'pakt_new', bg: '#EFECE4', glasses: false },
     },
@@ -1501,10 +1503,18 @@ function renderOnboarding() {
   const me = getMe();
   const obImg = document.getElementById('obAvatarImg');
   if (obImg) obImg.src = avatarImgUrl(me);
-  document.getElementById('obNameInput').value = me.name;
+  const nameInp = document.getElementById('obNameInput');
+  if (nameInp && document.activeElement !== nameInp) nameInp.value = me.name || '';
+  document.getElementById('obGlassesBtn')?.classList.toggle('active', !!me.avatar.glasses);
   document.getElementById('obStyleOpts').innerHTML = AVATAR_STYLES
     .map((s) => `<button class="opt ${(me.avatar.style || 'adventurer') === s.id ? 'active' : ''}" data-av-style="${s.id}" type="button">${s.label}</button>`)
     .join('');
+  const obBg = document.getElementById('obBgSwatches');
+  if (obBg) {
+    obBg.innerHTML = BACKDROPS
+      .map((c) => `<button class="sw ${me.avatar.bg === c ? 'active' : ''}" style="background:${c}" data-av="bg" data-val="${c}" type="button"></button>`)
+      .join('');
+  }
   document.querySelectorAll('[data-focus]').forEach((c) => c.classList.toggle('active', c.dataset.focus === state.focus));
   document.getElementById('obLangBtn').textContent = state.lang.toUpperCase();
 }
@@ -2200,14 +2210,35 @@ document.getElementById('obNextBtn').addEventListener('click', () => {
   document.getElementById('obStep2').classList.add('active');
   document.getElementById('obDot1').classList.remove('active');
   document.getElementById('obDot2').classList.add('active');
+  document.getElementById('obBackBtn').style.visibility = 'visible';
   renderOnboarding();
-  requestAnimationFrame(() => window.Character3D?.resizeAll());
+});
+document.getElementById('obBackBtn').addEventListener('click', () => {
+  document.getElementById('obStep2').classList.remove('active');
+  document.getElementById('obStep1').classList.add('active');
+  document.getElementById('obDot2').classList.remove('active');
+  document.getElementById('obDot1').classList.add('active');
+  document.getElementById('obBackBtn').style.visibility = 'hidden';
+});
+document.getElementById('obGlassesBtn').addEventListener('click', () => {
+  getMe().avatar.glasses = !getMe().avatar.glasses;
+  save();
+  renderOnboarding();
 });
 document.getElementById('obNameInput').addEventListener('input', (e) => {
-  getMe().name = e.target.value.trim() || 'Raka';
+  const val = e.target.value;
+  getMe().name = val;
+  getMe().handle = val.trim() ? `@${val.trim().toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@me';
   save();
 });
 document.getElementById('obFinishBtn').addEventListener('click', () => {
+  const trimmed = (document.getElementById('obNameInput').value || '').trim();
+  if (!trimmed) {
+    document.getElementById('obNameInput').focus();
+    return toast(state.lang === 'id' ? 'Isi namamu dulu ya!' : 'Enter your name first');
+  }
+  getMe().name = trimmed;
+  getMe().handle = `@${trimmed.toLowerCase().replace(/[^a-z0-9]/g, '') || 'me'}`;
   state.onboarded = true;
   const focusTabMap = { groups: 'groups', study: 'feed', exams: 'tasks', side: 'feed' };
   state.activeTab = focusTabMap[state.focus] || 'feed';

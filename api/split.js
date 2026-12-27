@@ -27,7 +27,7 @@ ${text ? `Brief:\n${text}` : ''}`;
       parts.push({ inline_data: { mime_type: 'application/pdf', data: pdfBase64 } });
     }
 
-    const models = ['gemini-3.8-flash', 'gemini-2.5-flash'];
+    const models = ['gemini-2.5-flash', 'gemini-3.8-flash'];
     let lastErr = '';
     let lastStatus = 500;
 
@@ -37,6 +37,7 @@ ${text ? `Brief:\n${text}` : ''}`;
         contents: [{ parts }],
         generationConfig: {
           temperature: 0.3,
+          maxOutputTokens: 1400,
           responseMimeType: 'application/json',
           thinkingConfig: { thinkingBudget: 0 },
         },

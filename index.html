@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=21" />
+  <link rel="stylesheet" href="styles.css?v=26" />
 </head>
 <body>
   <div class="app">
@@ -806,7 +806,7 @@
     </div>
   </div>
 
-  <!-- SHEET: INVITE LINK -->
+  <!-- SHEET: INVITE LINK & FRIENDS -->
   <div class="overlay" id="inviteSheet" aria-hidden="true">
     <div class="sheet" role="dialog" aria-modal="true">
       <div class="grabber"></div>
@@ -815,14 +815,18 @@
         <button class="x-btn" data-close="inviteSheet" type="button" aria-label="Close">✕</button>
       </div>
       <div class="sheet-content">
-        <p class="meta" data-i18n="inviteSub">Share one link — teammates can see tasks right away before signing up.</p>
+        <span class="field-lbl" data-i18n="inviteFromFollowing">From people you follow</span>
+        <div id="inviteFriendsList" class="sp-results-list"></div>
+
+        <div class="divider" style="margin:8px 0"></div>
+        <p class="meta" data-i18n="inviteSub">Or share the live join link straight to WhatsApp.</p>
         <div class="invite-link-box">
-          <span class="invite-url" id="inviteUrlText">https://pakt.app/join/studio</span>
+          <span class="invite-url" id="inviteUrlText">https://pakt-weld.vercel.app/</span>
           <button class="solid-btn" id="copyInviteBtn" type="button" data-i18n="copyBtn">Copy</button>
         </div>
         <a class="primary-full" id="shareWaBtn" href="#" target="_blank" rel="noopener noreferrer" style="text-align:center;text-decoration:none;background:#1b7a58" data-i18n="shareWaBtn">Send to WhatsApp</a>
         <button class="ghost-btn" id="exportGroupIcsBtn" type="button" style="width:100%" data-i18n="exportDeadlineBtn">Export deadline (.ics)</button>
-        <div class="divider" style="margin:10px 0"></div>
+        <div class="divider" style="margin:8px 0"></div>
         <form class="add-inline" id="addMemberQuickForm" style="border-bottom:none;margin-bottom:0;padding-bottom:0">
           <input class="input-box" id="quickMemberInput" type="text" data-i18n-placeholder="addMemberPh" placeholder="Or add teammate name..." required />
           <button class="ghost-btn" type="submit" data-i18n="addBtn">Add</button>
@@ -865,11 +869,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=25"></script>
+  <script src="app.js?v=26"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=16"></script>
+  <script src="firebase-app.js?v=26"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

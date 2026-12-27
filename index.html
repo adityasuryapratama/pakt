@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=28" />
+  <link rel="stylesheet" href="styles.css?v=29" />
 </head>
 <body>
   <div class="app">
@@ -781,16 +781,32 @@
         <button class="x-btn" data-close="planSheet" type="button" aria-label="Close">✕</button>
       </div>
       <div class="sheet-content">
-        <p class="meta" data-i18n="planSub">Paste your assignment brief or upload a PDF/TXT. We'll draft tasks with effort weights and assign them fairly in one tap.</p>
+        <p class="meta" data-i18n="planSub">Choose paste text or upload a PDF/TXT. AI will break it into chapters &amp; sub-steps fairly in one tap.</p>
 
-        <div class="cam-btns">
-          <label class="ghost-btn" style="cursor:pointer">
-            <span data-i18n="uploadBriefBtn">Upload PDF / TXT</span>
-            <input type="file" id="briefFileInput" accept=".txt,.md,.pdf" hidden />
-          </label>
+        <div class="brief-mode-tabs" role="tablist">
+          <button class="brief-mode-tab active" id="briefTabText" type="button">Paste text</button>
+          <button class="brief-mode-tab" id="briefTabFile" type="button">Upload PDF</button>
         </div>
 
-        <textarea class="input-box" id="briefTextInput" rows="5" data-i18n-placeholder="briefPh" placeholder="Paste instructions, chapters (Ch 1, Ch 2...), or bullet points here..."></textarea>
+        <div id="briefTextPanel">
+          <textarea class="input-box" id="briefTextInput" rows="5" data-i18n-placeholder="briefPh" placeholder="Paste instructions, chapters (Ch 1, Ch 2...), or bullet points here..."></textarea>
+        </div>
+
+        <div id="briefFilePanel" style="display:none">
+          <label class="brief-dropzone" id="briefDropzone">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
+            <strong id="briefDropTitle">Tap to choose PDF or TXT</strong>
+            <span class="meta">Fast text extraction · Max 25 pages</span>
+            <input type="file" id="briefFileInput" accept=".txt,.md,.pdf" hidden />
+          </label>
+          <div class="brief-file-card" id="briefFileCard" style="display:none">
+            <div style="min-width:0;flex:1">
+              <div class="brief-file-name" id="briefFileName">document.pdf</div>
+              <div class="meta" id="briefFileMeta">Ready for AI</div>
+            </div>
+            <button class="mini-icon-del" id="clearBriefFileBtn" type="button" aria-label="Remove file">×</button>
+          </div>
+        </div>
 
         <button class="solid-btn" id="generatePlanBtn" type="button" style="width:100%" data-i18n="generatePlanBtn">Suggest tasks &amp; weights</button>
 
@@ -829,6 +845,8 @@
         </div>
         <a class="primary-full" id="shareWaBtn" href="#" target="_blank" rel="noopener noreferrer" style="text-align:center;text-decoration:none;background:#1b7a58" data-i18n="shareWaBtn">Send to WhatsApp</a>
         <button class="ghost-btn" id="exportGroupIcsBtn" type="button" style="width:100%" data-i18n="exportDeadlineBtn">Export deadline (.ics)</button>
+        <div class="divider" style="margin:6px 0"></div>
+        <button class="btn-danger-outline" id="deleteGroupBtn" type="button" style="width:100%">Delete group</button>
       </div>
     </div>
   </div>
@@ -867,11 +885,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=32"></script>
+  <script src="app.js?v=33"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=27"></script>
+  <script src="firebase-app.js?v=28"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -3052,3 +3052,25 @@ button:active {
   border-radius: 16px;
   object-fit: contain;
 }
+
+/* Post options button (Edit / Delete) */
+.post-more-btn {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.15rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+  line-height: 1;
+}
+
+.post-more-btn:hover {
+  background: var(--subtle);
+  color: var(--ink);
+}
+
+.pgrid-card {
+  cursor: pointer;
+}

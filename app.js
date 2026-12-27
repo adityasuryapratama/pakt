@@ -217,6 +217,7 @@ const I18N = {
     visPrivate: 'Private',
     styleLabel: 'Art style',
     bgLabel: 'Backdrop',
+    openStudioBtn: 'Camera & more',
     shuffleBtn: 'Shuffle',
     tapToEnter: 'Tap anywhere',
     glassesOpt: 'Glasses',
@@ -402,6 +403,7 @@ const I18N = {
     visPrivate: 'Privat',
     styleLabel: 'Gaya karakter',
     bgLabel: 'Latar',
+    openStudioBtn: 'Kamera & lainnya',
     shuffleBtn: 'Acak',
     tapToEnter: 'Ketuk di mana saja',
     glassesOpt: 'Kacamata',
@@ -1506,6 +1508,11 @@ function renderOnboarding() {
   const nameInp = document.getElementById('obNameInput');
   if (nameInp && document.activeElement !== nameInp) nameInp.value = me.name || '';
   document.getElementById('obGlassesBtn')?.classList.toggle('active', !!me.avatar.glasses);
+  const obReal = document.getElementById('obRealPhotoBtn');
+  if (obReal) {
+    obReal.style.display = me.avatar.rawPhoto ? 'inline-flex' : 'none';
+    obReal.classList.toggle('active', !!me.avatar.useRealPhoto);
+  }
   document.getElementById('obStyleOpts').innerHTML = AVATAR_STYLES
     .map((s) => `<button class="opt ${(me.avatar.style || 'adventurer') === s.id ? 'active' : ''}" data-av-style="${s.id}" type="button">${s.label}</button>`)
     .join('');
@@ -2220,10 +2227,29 @@ document.getElementById('obBackBtn').addEventListener('click', () => {
   document.getElementById('obDot1').classList.add('active');
   document.getElementById('obBackBtn').style.visibility = 'hidden';
 });
+document.getElementById('obOpenFullStudioBtn').addEventListener('click', () => {
+  renderYou();
+  document.getElementById('charSheet').classList.add('open');
+});
 document.getElementById('obGlassesBtn').addEventListener('click', () => {
   getMe().avatar.glasses = !getMe().avatar.glasses;
+  getMe().avatar.useRealPhoto = false;
   save();
   renderOnboarding();
+  renderYou();
+});
+document.getElementById('obNewLookBtn').addEventListener('click', () => {
+  getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
+  getMe().avatar.useRealPhoto = false;
+  save();
+  renderOnboarding();
+  renderYou();
+});
+document.getElementById('obRealPhotoBtn').addEventListener('click', () => {
+  getMe().avatar.useRealPhoto = !getMe().avatar.useRealPhoto;
+  save();
+  renderOnboarding();
+  renderYou();
 });
 document.getElementById('obNameInput').addEventListener('input', (e) => {
   const val = e.target.value;
@@ -2254,8 +2280,10 @@ document.getElementById('openSettingsHubBtn').addEventListener('click', () => do
 document.getElementById('openSettingsHubBtn2').addEventListener('click', () => document.getElementById('settingsHubSheet').classList.add('open'));
 document.getElementById('charRandomizeBtn').addEventListener('click', () => {
   getMe().avatar.custom2D = null;
+  getMe().avatar.useRealPhoto = false;
   getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
   save();
+  renderOnboarding();
   renderYou();
   renderGroups();
   renderFeed();
@@ -2292,6 +2320,7 @@ document.getElementById('snapSelfieBtn').addEventListener('click', async () => {
   av.style = 'adventurer';
   av.seed = `selfie_${Date.now().toString(36)}`;
   save();
+  renderOnboarding();
   renderYou();
   renderGroups();
   renderFeed();
@@ -2325,16 +2354,16 @@ document.getElementById('selfieAvatarInput').addEventListener('change', (e) => {
 document.getElementById('toggleGlassesBtn').addEventListener('click', () => {
   getMe().avatar.glasses = !getMe().avatar.glasses;
   getMe().avatar.useRealPhoto = false;
-  save(); renderYou(); renderGroups(); renderFeed();
+  save(); renderOnboarding(); renderYou(); renderGroups(); renderFeed();
 });
 document.getElementById('toggleHatBtn').addEventListener('click', () => {
   getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;
   getMe().avatar.useRealPhoto = false;
-  save(); renderYou(); renderGroups(); renderFeed();
+  save(); renderOnboarding(); renderYou(); renderGroups(); renderFeed();
 });
 document.getElementById('useCleanPhotoBtn').addEventListener('click', () => {
   getMe().avatar.useRealPhoto = !getMe().avatar.useRealPhoto;
-  save(); renderYou(); renderGroups(); renderFeed();
+  save(); renderOnboarding(); renderYou(); renderGroups(); renderFeed();
 });
 document.getElementById('obRandomizeBtn').addEventListener('click', () => {
   getMe().avatar.seed = `pakt_${Math.random().toString(36).slice(2, 8)}`;

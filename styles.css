@@ -2873,3 +2873,50 @@ button:active {
   background: var(--ok-bg);
   color: var(--ok);
 }
+
+/* BeReal-style Instant Live Camera HUD */
+.cam-hud {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: flex;
+  gap: 6px;
+  z-index: 4;
+}
+
+.cam-hud-pill {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  background: rgba(20, 20, 19, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cam-hud-pill.active {
+  background: var(--accent);
+}
+
+.cam-countdown {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(20, 20, 19, 0.78);
+  color: #fff;
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  z-index: 4;
+}
+
+.cam-btns-clean {
+  justify-content: center;
+}

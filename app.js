@@ -233,6 +233,7 @@ const I18N = {
     spotifyConnect: 'Connect ›',
     emptyPrivate: 'No private updates yet.',
     drag3DHint: 'Drag to spin 360°',
+    inviteFromFollowing: 'From people you follow',
     inviteBtn: 'Invite',
     inviteTitle: 'Invite your group',
     inviteSub: 'Share one link — teammates can see tasks right away before signing up.',
@@ -426,6 +427,7 @@ const I18N = {
     spotifyConnect: 'Hubungkan ›',
     emptyPrivate: 'Belum ada catatan privat.',
     drag3DHint: 'Geser untuk putar 360°',
+    inviteFromFollowing: 'Dari teman yang kamu ikuti',
     inviteBtn: 'Undang',
     inviteTitle: 'Undang teman kelompok',
     inviteSub: 'Bagikan 1 link — teman langsung bisa lihat tugas sebelum daftar.',
@@ -541,6 +543,7 @@ const DEFAULT_STATE = {
   activeGroupId: null,
   feedFilter: 'all',
   bio: '',
+  seenStories: {},
   members: [
     {
       id: 'u_me',
@@ -1095,12 +1098,17 @@ function renderHeader() {
 }
 
 function renderFeed() {
-  // Story strip: ONLY you + people you actually follow (no random strangers!)
+  // Story strip: ONLY you + people you actually follow (orange = unseen, muted gray = seen!)
+  const seenMap = state.seenStories || {};
   const storyPeople = state.members.filter((m) => m.id === state.userId || m.following);
   document.getElementById('storyStrip').innerHTML = storyPeople
     .map((m) => {
-      const hasPost = state.posts.some((p) => p.authorId === m.id && p.visibility !== 'private');
-      return `<div class="story" data-open-story="${m.id}"><div class="story-ring ${hasPost ? 'active' : ''}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name || 'You')}</span></div>`;
+      const mPosts = state.posts.filter((p) => p.authorId === m.id && p.visibility !== 'private');
+      const hasPost = mPosts.length > 0;
+      const latestId = mPosts[0]?.id || '';
+      const isSeen = hasPost && seenMap[m.id] === latestId;
+      const ringCls = hasPost ? (isSeen ? 'seen' : 'active') : '';
+      return `<div class="story" data-open-story="${m.id}"><div class="story-ring ${ringCls}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name || 'You')}</span></div>`;
     })
     .join('');
 
@@ -1182,7 +1190,7 @@ function renderFeed() {
             </article>`;
         })
         .join('')
-    : `<p class="meta">${t('emptyFeed')}</p>`;
+    : `<div class="feed-empty-card"><p class="meta">${t('emptyFeed')}</p><button class="solid-btn" type="button" onclick="document.getElementById('openSearchUsersBtn')?.click()">${state.lang === 'id' ? 'Cari teman' : 'Find friends'}</button></div>`;
 }
 
 const ST_CLS = { todo: 'st-todo', doing: 'st-doing', stuck: 'st-stuck', done: 'st-done' };
@@ -2144,6 +2152,14 @@ function renderStoryFrame() {
 function openStoryViewer(memberId) {
   viewingStoryUserId = memberId;
   viewingStoryIdx = 0;
+  // Mark latest story as SEEN so orange ring turns soft gray immediately!
+  const mPosts = state.posts.filter((p) => p.authorId === memberId && (p.visibility !== 'private' || memberId === state.userId));
+  if (mPosts.length) {
+    if (!state.seenStories) state.seenStories = {};
+    state.seenStories[memberId] = mPosts[0].id;
+    save();
+    renderFeed();
+  }
   document.getElementById('storyViewer').classList.add('open');
   renderStoryFrame();
 }
@@ -2391,16 +2407,72 @@ document.getElementById('userSearchInput')?.addEventListener('input', (e) => {
   renderUserSearchResults(e.target.value);
 });
 
+function renderInviteFriends() {
+  const g = getGroup();
+  const box = document.getElementById('inviteFriendsList');
+  if (!box || !g) return;
+  const followed = state.members.filter((m) => m.id !== state.userId && m.following);
+  if (!followed.length) {
+    box.innerHTML = `<p class="meta" style="padding:4px 0">${state.lang === 'id' ? 'Belum ada teman yang kamu ikuti. Cari lewat ikon 🔍 dulu.' : 'No followed friends yet. Use Search 🔍 first.'}</p>`;
+    return;
+  }
+  box.innerHTML = followed
+    .map((m) => {
+      const inGrp = g.memberIds.includes(m.id);
+      return `<div class="sheet-item">
+                <div class="sheet-item-left" data-open-profile="${m.id}" style="cursor:pointer">
+                  <div class="av-sm">${avatarWithWorkload(m)}</div>
+                  <div>
+                    <div class="entry-name">${esc(m.name)}</div>
+                    <div class="entry-meta">${esc(m.handle)}</div>
+                  </div>
+                </div>
+                <button class="follow-btn ${inGrp ? 'on' : ''}" data-invite-member="${m.id}" type="button">${inGrp ? (state.lang === 'id' ? 'Di grup' : 'Added') : t('inviteBtn')}</button>
+              </div>`;
+    })
+    .join('');
+}
+
+document.addEventListener('click', (e) => {
+  const inv = e.target.closest('[data-invite-member]');
+  if (!inv) return;
+  const g = getGroup();
+  if (!g) return;
+  const mid = inv.dataset.inviteMember;
+  const member = getMember(mid);
+  if (!g.memberIds.includes(mid)) {
+    g.memberIds.push(mid);
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+    if (window.paktFirebase?.sendNotif) {
+      window.paktFirebase.sendNotif(mid, {
+        type: 'follow',
+        fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+        fromName: getMe().name || 'Someone',
+        text: `invited you to group "${g.name}" (${g.course}).`,
+      });
+    }
+    toast(`${member.name} ${state.lang === 'id' ? 'diundang ke grup!' : 'added to group!'}`);
+  } else {
+    g.memberIds = g.memberIds.filter((id) => id !== mid);
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  }
+  save();
+  renderGroups();
+  renderInviteFriends();
+});
+
 document.getElementById('openInviteBtn').addEventListener('click', () => {
   const g = getGroup();
   if (!g) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
-  const code = `${g.course.toLowerCase().replace(/[^a-z0-9]/g, '')}-${g.id}`;
-  const url = `https://pakt.app/join/${code}`;
+  // Real working invite URL on Vercel!
+  const url = `${window.location.origin}/?join=${encodeURIComponent(g.id)}`;
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
   document.getElementById('inviteUrlText').textContent = url;
   const msg = state.lang === 'id'
-    ? `Yuk join grup "${g.name}" (${g.course}) di pakt biar gampang bagi tugas & cek progres: ${url}`
-    : `Join our "${g.name}" (${g.course}) group on pakt to split tasks & track progress: ${url}`;
+    ? `Yuk gabung grup "${g.name}" (${g.course}) di pakt. buat bagi tugas & cek progres bareng:\n${url}`
+    : `Join our "${g.name}" (${g.course}) group on pakt. to split tasks & track progress:\n${url}`;
   document.getElementById('shareWaBtn').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
+  renderInviteFriends();
   document.getElementById('inviteSheet').classList.add('open');
 });
 
@@ -2542,6 +2614,7 @@ document.getElementById('newGroupForm').addEventListener('submit', (e) => {
   const newG = { id: `g_${Date.now()}`, name, course, due, memberIds: ids, tasks: [] };
   state.groups.push(newG);
   state.activeGroupId = newG.id;
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(newG);
   e.target.reset();
   closeSheet('newGroupSheet');
   save();

@@ -395,6 +395,10 @@
 
         <span class="field-lbl" data-i18n="musicLabel">Soundtrack (Spotify)</span>
         <div class="song-picker">
+          <button class="ghost-btn" id="spConnectInlineBtn" type="button" style="display:none;width:100%;justify-content:center">Connect Spotify</button>
+          <input class="input-box" id="spSearchInput" type="text" placeholder="Search Spotify tracks..." style="display:none" />
+          <div id="spSelectedBadge" class="sp-selected-badge" style="display:none"></div>
+          <div id="spResultsList" class="sp-results-list"></div>
           <select class="input-box" id="postSongSelect">
             <option value="">No track</option>
           </select>
@@ -735,7 +739,8 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=8"></script>
+  <script src="firebase-app.js?v=9"></script>
+  <script src="spotify-app.js?v=1"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

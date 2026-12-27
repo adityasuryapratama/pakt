@@ -1360,11 +1360,6 @@ function renderGroups() {
     delBtn.textContent = state.lang === 'id' ? 'Hapus' : 'Delete';
   }
 
-  const paceBtn = document.getElementById('autoPaceGroupBtn');
-  if (paceBtn) {
-    paceBtn.style.display = g && (g.tasks || []).length ? '' : 'none';
-    paceBtn.textContent = state.lang === 'id' ? 'Bagi jadwal' : 'Pace dates';
-  }
   if (!g) {
     document.getElementById('groupChips').innerHTML = '';
     document.getElementById('activeGroupCourse').textContent = 'START HERE';
@@ -2717,15 +2712,6 @@ async function deleteGroupWithConfirm(g) {
 }
 
 document.getElementById('deleteGroupBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
-document.getElementById('autoPaceGroupBtn')?.addEventListener('click', () => {
-  const g = getGroup();
-  if (!g || !(g.tasks || []).length) return;
-  paceGroupTasks(g, true);
-  save();
-  renderGroups();
-  renderTasks();
-  toast(state.lang === 'id' ? `Jadwal ${g.tasks.length} tugas & sub-bab otomatis dibagi!` : `Paced ${g.tasks.length} tasks & steps before deadline!`);
-});
 document.getElementById('deleteGroupDirectBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
 document.getElementById('archiveGroupDirectBtn')?.addEventListener('click', () => {
   const g = getGroup();

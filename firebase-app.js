@@ -205,10 +205,10 @@
                 visibility: d.visibility || 'public',
                 song: d.song || null,
                 taggedIds: d.taggedIds || [],
-                likes: d.likes || 0,
-                liked: !!d.liked,
-                reposts: d.reposts || 0,
-                reposted: false,
+                likes: Array.isArray(d.likedBy) ? d.likedBy.length : (d.likes || 0),
+                liked: Array.isArray(d.likedBy) ? d.likedBy.includes(uid) : !!d.liked,
+                reposts: Array.isArray(d.repostedBy) ? d.repostedBy.length : (d.reposts || 0),
+                reposted: Array.isArray(d.repostedBy) ? d.repostedBy.includes(uid) : false,
                 comments: d.comments || [],
                 _shared: true,
               });
@@ -336,6 +336,8 @@
       visibility: post.visibility || 'public',
       song: post.song || null,
       taggedIds: post.taggedIds || [],
+      likedBy: [],
+      repostedBy: [],
       likes: 0,
       reposts: 0,
       comments: [],
@@ -346,6 +348,9 @@
   function toggleSharedLike(postId, isNowLiked, postAuthorUid, postCaption) {
     if (!db || !currentUid || !postId) return;
     db.collection('posts').doc(postId).set({
+      likedBy: isNowLiked
+        ? firebase.firestore.FieldValue.arrayUnion(currentUid)
+        : firebase.firestore.FieldValue.arrayRemove(currentUid),
       likes: firebase.firestore.FieldValue.increment(isNowLiked ? 1 : -1),
     }, { merge: true }).catch(() => {});
     if (isNowLiked && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
@@ -382,6 +387,9 @@
   function toggleSharedRepost(postId, isNowReposted, postAuthorUid, postCaption) {
     if (!db || !currentUid || !postId) return;
     db.collection('posts').doc(postId).set({
+      repostedBy: isNowReposted
+        ? firebase.firestore.FieldValue.arrayUnion(currentUid)
+        : firebase.firestore.FieldValue.arrayRemove(currentUid),
       reposts: firebase.firestore.FieldValue.increment(isNowReposted ? 1 : -1),
     }, { merge: true }).catch(() => {});
     if (isNowReposted && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {

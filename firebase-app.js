@@ -66,6 +66,8 @@
           avatar: me.avatar || null,
           bio: clean.bio || '',
           defaultPrivacy: clean.defaultPrivacy || 'public',
+          followersCount: clean.followersCount || 0,
+          followingCount: (clean.members || []).filter((m) => m.id !== clean.userId && m.following).length,
           state: clean,
           updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
         },
@@ -208,9 +210,47 @@
           }, () => {})
       );
     } catch {}
+    // 5. Real-time Users Directory so avatars, names & counts ALWAYS match live everywhere!
+    try {
+      unsubs.push(
+        db.collection('users').limit(60)
+          .onSnapshot((snap) => {
+            if (typeof state === 'undefined') return;
+            snap.forEach((doc) => {
+              if (doc.id === uid) return;
+              const d = doc.data();
+              const name = d.displayName || d.state?.members?.[0]?.name || '';
+              if (!name) return;
+              const existing = state.members.find((m) => m.id === doc.id);
+              const liveAvatar = d.avatar || d.state?.members?.[0]?.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' };
+              if (existing) {
+                existing.name = name;
+                existing.handle = d.handle || existing.handle;
+                existing.avatar = liveAvatar;
+                existing.bio = d.bio || '';
+                existing.privacy = d.defaultPrivacy || 'public';
+                existing.followersCount = d.followersCount || 0;
+                existing.followingCount = d.followingCount || 0;
+              } else {
+                state.members.push({
+                  id: doc.id,
+                  name,
+                  handle: d.handle || `@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+                  bio: d.bio || '',
+                  privacy: d.defaultPrivacy || 'public',
+                  followersCount: d.followersCount || 0,
+                  followingCount: d.followingCount || 0,
+                  following: false,
+                  avatar: liveAvatar,
+                });
+              }
+            });
+            if (typeof renderFeed === 'function') renderFeed();
+            if (typeof renderGroups === 'function') renderGroups();
+          }, () => {})
+      );
+    } catch {}
   }
-
-  /* Social Write Helpers */
   function sendNotif(targetUid, payload) {
     if (!db || !targetUid || targetUid === 'u_me') return;
     db.collection('users').doc(targetUid).collection('notifications').add({

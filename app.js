@@ -1758,6 +1758,9 @@ document.addEventListener('click', (e) => {
     const p = state.posts.find((x) => x.id === lk.dataset.like);
     p.liked = !p.liked;
     p.likes = Math.max(0, (p.likes || 0) + (p.liked ? 1 : -1));
+    if (window.paktFirebase?.toggleSharedLike) {
+      window.paktFirebase.toggleSharedLike(p.id, p.liked, p.authorId, p.caption);
+    }
     save();
     return renderFeed();
   }
@@ -1767,6 +1770,9 @@ document.addEventListener('click', (e) => {
     const p = state.posts.find((x) => x.id === rp.dataset.repost);
     p.reposted = !p.reposted;
     p.reposts = Math.max(0, (p.reposts || 0) + (p.reposted ? 1 : -1));
+    if (window.paktFirebase?.toggleSharedRepost) {
+      window.paktFirebase.toggleSharedRepost(p.id, p.reposted, p.authorId, p.caption);
+    }
     save();
     renderFeed();
     return renderYou();
@@ -2276,6 +2282,15 @@ function openNotifSheet() {
   }
   body.innerHTML = state.notifications
     .map((n) => {
+      const sender = n.fromUid ? state.members.find((m) => m.id === n.fromUid) : null;
+      const avHtml = sender
+        ? `<div class="av-sm" style="cursor:pointer" data-open-profile="${esc(sender.id)}">${avatarWithWorkload(sender)}</div>`
+        : `<div class="av-sm" style="display:grid;place-items:center;font-weight:700;background:var(--accent-bg);color:var(--accent)">p</div>`;
+      const iconMap = { like: '♥', comment: '💬', repost: '↻', follow: '+', follow_request: '?', follow_accepted: '✓' };
+      const labelName = n.fromName || sender?.name || '';
+      const bodyText = labelName && !(n.text || '').startsWith(labelName)
+        ? `<strong>${esc(labelName)}</strong> ${esc(n.text || '')}`
+        : esc(n.text || '');
       const actions = n.type === 'follow_request' && !n.resolved
         ? `<div class="cam-btns" style="margin-top:8px">
              <button class="solid-btn" data-accept-req="${n.id}" data-from-uid="${esc(n.fromUid || '')}" type="button">${state.lang === 'id' ? 'Terima' : 'Accept'}</button>
@@ -2283,9 +2298,10 @@ function openNotifSheet() {
            </div>`
         : '';
       return `<div class="sheet-item" style="flex-direction:column;align-items:stretch">
-                <div style="display:flex;justify-content:space-between;gap:10px">
-                  <div style="font-size:0.86rem">${esc(n.text)}</div>
-                  <div class="entry-meta" style="white-space:nowrap">${esc(n.time || 'Now')}</div>
+                <div style="display:flex;align-items:center;gap:10px" ${sender ? `data-open-profile="${esc(sender.id)}"` : ''}>
+                  ${avHtml}
+                  <div style="flex:1;min-width:0;font-size:0.84rem;line-height:1.35">${bodyText}</div>
+                  <div class="entry-meta" style="white-space:nowrap">${iconMap[n.type] ? iconMap[n.type] + ' ' : ''}${esc(n.time || 'Now')}</div>
                 </div>
                 ${actions}
               </div>`;
@@ -2812,7 +2828,11 @@ document.getElementById('commentForm').addEventListener('submit', (e) => {
   const post = state.posts.find((p) => p.id === activeCommentPostId);
   if (!text || !post) return;
   if (!post.comments) post.comments = [];
-  post.comments.push({ id: `c_${Date.now()}`, authorId: state.userId, text, time: state.lang === 'id' ? 'Baru saja' : 'Now' });
+  const newComment = { id: `c_${Date.now()}`, authorId: state.userId, text, time: state.lang === 'id' ? 'Baru saja' : 'Now' };
+  post.comments.push(newComment);
+  if (window.paktFirebase?.addSharedComment) {
+    window.paktFirebase.addSharedComment(post.id, newComment, post.authorId);
+  }
   inp.value = '';
   save();
   renderCommentsSheet(activeCommentPostId);

@@ -20,15 +20,23 @@ module.exports = async function handler(req, res) {
     return res.status(500).json({ error: 'Add GROQ_API_KEY or GEMINI_API_KEY in Vercel Environment Variables.' });
   }
 
-  const { text = '', pdfBase64 = '', pdfName = '', memberCount = 3, lang = 'id' } = req.body || {};
+  const { text = '', pdfBase64 = '', pdfName = '', memberCount = 3, lang = 'id', groupDue = '', today = '' } = req.body || {};
   if (!text && !pdfBase64) {
     return res.status(400).json({ error: 'Provide assignment brief text or a PDF file.' });
   }
 
+  const todayStr = today || new Date().toISOString().slice(0, 10);
+  const dueStr = groupDue || '';
+  const scheduleNote = dueStr
+    ? `Today is ${todayStr} and the FINAL deadline is ${dueStr}. Prevent procrastination (anti-deadliner!): spread task and subtask "due" dates (YYYY-MM-DD) evenly from ${todayStr} up to at least 1 day before ${dueStr} (leave the last day as buffer/submission check when possible). Put foundational/research chapters earlier and deck/final review last.`
+    : `Today is ${todayStr}. Suggest realistic sequential "due" dates (YYYY-MM-DD) starting from ${todayStr}.`;
+
   const languageName = lang === 'en' ? 'English' : 'Bahasa Indonesia';
-  const prompt = `You are a student project planner for "pakt.".
+  const prompt = `You are an anti-deadliner student project planner for "pakt.".
 Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 clear, concrete tasks for ${memberCount} students.
-Respond strictly in ${languageName}. Return ONLY a JSON object: {"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"note":"1-sentence scope","subtasks":["step 1","step 2","step 3"]}]}.
+${scheduleNote}
+Respond strictly in ${languageName}. Return ONLY a JSON object:
+{"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"due":"YYYY-MM-DD","note":"1-sentence scope","subtasks":[{"title":"step 1","due":"YYYY-MM-DD"},{"title":"step 2","due":"YYYY-MM-DD"}]}]}.
 ${text ? `Brief:\n${text}` : ''}`;
 
   // 1. If GROQ_API_KEY is configured and input is text, use Groq (~0.3s–1s blazing fast!)

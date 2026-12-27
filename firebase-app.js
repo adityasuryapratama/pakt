@@ -280,7 +280,18 @@
                 }
                 return;
               }
-              const g = { ...change.doc.data(), id };
+              const gRaw = { ...change.doc.data(), id };
+              // Deduplicate memberIds (clean out legacy 'u_me' once real uid exists)
+              const rawIds = Array.isArray(gRaw.memberIds) ? gRaw.memberIds : [];
+              const mappedIds = rawIds.map((m) => (m === 'u_me' && uid ? uid : m)).filter(Boolean);
+              const g = {
+                ...gRaw,
+                memberIds: Array.from(new Set(mappedIds)),
+                tasks: (Array.isArray(gRaw.tasks) ? gRaw.tasks : []).map((tk) => ({
+                  ...tk,
+                  ownerId: tk.ownerId === 'u_me' && uid ? uid : tk.ownerId,
+                })),
+              };
               const idx = state.groups.findIndex((x) => x.id === id);
               if (idx >= 0) state.groups[idx] = g;
               else state.groups.push(g);
@@ -532,11 +543,22 @@
 
   function syncGroup(group) {
     if (!db || !currentUid || !group?.id) return;
-    const memberIds = Array.from(new Set([...(group.memberIds || []), currentUid]));
+    const rawIds = Array.isArray(group.memberIds) ? group.memberIds : [];
+    const memberIds = Array.from(new Set([
+      ...rawIds.map((m) => (m === 'u_me' ? currentUid : m)).filter(Boolean),
+      currentUid,
+    ]));
+    const cleanGroup = JSON.parse(JSON.stringify(group));
+    if (Array.isArray(cleanGroup.tasks)) {
+      cleanGroup.tasks = cleanGroup.tasks.map((tk) => ({
+        ...tk,
+        ownerId: tk.ownerId === 'u_me' ? currentUid : tk.ownerId,
+      }));
+    }
     db.collection('groups').doc(group.id).set({
-      ...JSON.parse(JSON.stringify(group)),
+      ...cleanGroup,
       memberIds,
-      ownerUid: currentUid,
+      ownerUid: cleanGroup.ownerUid || currentUid,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
     }, { merge: true }).catch(() => {});
   }

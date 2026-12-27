@@ -134,21 +134,41 @@
     const box = document.getElementById('spResultsList');
     const loginCta = document.getElementById('spConnectInlineBtn');
     const searchInp = document.getElementById('spSearchInput');
+    const fallbackUrl = document.getElementById('postSpotifyUrl');
     const tok = getToken();
     if (!box) return;
 
     if (!tok) {
       if (loginCta) loginCta.style.display = 'inline-flex';
       if (searchInp) searchInp.style.display = 'none';
+      if (fallbackUrl) fallbackUrl.style.display = 'block';
       box.innerHTML = '';
       return;
     }
     if (loginCta) loginCta.style.display = 'none';
     if (searchInp) searchInp.style.display = 'block';
+    if (fallbackUrl) fallbackUrl.style.display = 'none';
 
-    const data = await spFetch('/me/player/recently-played?limit=5');
-    const tracks = (data?.items || []).map((it) => it.track).filter(Boolean);
-    if (tracks.length) renderTrackResults(tracks, box);
+    const tracks = [];
+    const seen = new Set();
+    const nowPlaying = await spFetch('/me/player/currently-playing');
+    if (nowPlaying?.item?.id) {
+      seen.add(nowPlaying.item.id);
+      tracks.push(nowPlaying.item);
+    }
+    const recent = await spFetch('/me/player/recently-played?limit=6');
+    (recent?.items || []).forEach((it) => {
+      if (it?.track?.id && !seen.has(it.track.id)) {
+        seen.add(it.track.id);
+        tracks.push(it.track);
+      }
+    });
+    if (tracks.length) {
+      renderTrackResults(tracks, box);
+    } else {
+      const top = await spFetch('/me/top/tracks?limit=5');
+      renderTrackResults(top?.items || [], box);
+    }
   }
 
   function wireUI() {

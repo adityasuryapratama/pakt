@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'pakt_live_v1';
+const STORAGE_KEY = 'pakt_live_v2';
 
 const AVATAR_STYLES = [
   { id: 'adventurer', label: 'Illustrated' },

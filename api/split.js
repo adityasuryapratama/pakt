@@ -31,10 +31,44 @@ Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 cl
 Respond strictly in ${languageName}. Return ONLY a JSON object: {"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"note":"1-sentence scope","subtasks":["step 1","step 2","step 3"]}]}.
 ${text ? `Brief:\n${text}` : ''}`;
 
-  // 1. If GROQ_API_KEY is configured and input is text, use Groq (~0.3s blazing fast!)
+  // 1. If GROQ_API_KEY is configured and input is text, use Groq (~0.3s–1s blazing fast!)
   let groqErr = '';
   if (groqKey && text && !pdfBase64) {
-    const groqModels = ['llama-3.3-70b-versatile', 'llama-3.1-8b-instant'];
+    // Dynamically pick an active chat model from this account so deprecated IDs never break it
+    const preferred = [
+      'openai/gpt-oss-20b',
+      'openai/gpt-oss-120b',
+      'llama-3.3-70b-versatile',
+      'llama-3.1-8b-instant',
+      'qwen/qwen3.8-27b',
+      'meta-models/muse-spark-open',
+    ];
+    let groqModels = [...preferred];
+    try {
+      const mRes = await fetchWithTimeout(
+        'https://api.groq.com/openai/v1/models',
+        { headers: { Authorization: `Bearer ${groqKey}` } },
+        5000
+      );
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        const available = (Array.isArray(mData?.data) ? mData.data : [])
+          .map((m) => String(m?.id || ''))
+          .filter((id) => id && !/whisper|tts|audio|guard|safeguard|embed|orpheus|playai/i.test(id));
+        if (available.length) {
+          const ordered = [
+            ...preferred.filter((id) => available.includes(id)),
+            ...available.filter((id) => !preferred.includes(id)),
+          ];
+          groqModels = ordered.slice(0, 4);
+        }
+      } else {
+        groqErr = `Groq models (${mRes.status}): ${(await mRes.text().catch(() => '')).slice(0, 180)}`;
+      }
+    } catch (e) {
+      groqErr = `Groq models: ${String(e.message || e)}`;
+    }
+
     for (const model of groqModels) {
       try {
         const gRes = await fetchWithTimeout(
@@ -48,16 +82,18 @@ ${text ? `Brief:\n${text}` : ''}`;
             body: JSON.stringify({
               model,
               temperature: 0.3,
-              response_format: { type: 'json_object' },
+              max_tokens: 1500,
               messages: [{ role: 'user', content: prompt }],
             }),
           },
-          12000
+          15000
         );
         if (gRes.ok) {
           const d = await gRes.json();
-          const raw = d?.choices?.[0]?.message?.content || '{}';
-          const parsed = JSON.parse(raw);
+          const raw = String(d?.choices?.[0]?.message?.content || '');
+          const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim();
+          const jsonMatch = cleaned.match(/\{[\s\S]*\}/);
+          const parsed = JSON.parse(jsonMatch ? jsonMatch[0] : cleaned);
           if (Array.isArray(parsed.tasks) && parsed.tasks.length) {
             return res.status(200).json({ tasks: parsed.tasks, model: `groq-${model}` });
           }
@@ -67,7 +103,7 @@ ${text ? `Brief:\n${text}` : ''}`;
           groqErr = `Groq ${model} (${gRes.status}): ${errText}`;
         }
       } catch (e) {
-        groqErr = `Groq ${model}: ${e.name === 'AbortError' ? 'timeout 12s' : String(e.message || e)}`;
+        groqErr = `Groq ${model}: ${e.name === 'AbortError' ? 'timeout 15s' : String(e.message || e)}`;
       }
     }
     // If no Gemini key fallback, return Groq's exact error immediately

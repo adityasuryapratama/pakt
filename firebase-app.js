@@ -41,8 +41,13 @@
     syncTimer = setTimeout(() => {
       try {
         const clean = JSON.parse(JSON.stringify(window.state || {}));
+        const me = (clean.members || []).find((m) => m.id === clean.userId) || {};
         db.collection('users').doc(currentUid).set(
           {
+            displayName: me.name || '',
+            handle: me.handle || '',
+            avatar: me.avatar || null,
+            bio: clean.bio || '',
             state: clean,
             updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
           },

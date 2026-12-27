@@ -1326,6 +1326,11 @@ function renderGroups() {
     delBtn.textContent = state.lang === 'id' ? 'Hapus' : 'Delete';
   }
 
+  const paceBtn = document.getElementById('autoPaceGroupBtn');
+  if (paceBtn) {
+    paceBtn.style.display = g && (g.tasks || []).length ? '' : 'none';
+    paceBtn.textContent = state.lang === 'id' ? 'Bagi jadwal' : 'Pace dates';
+  }
   if (!g) {
     document.getElementById('groupChips').innerHTML = '';
     document.getElementById('activeGroupCourse').textContent = 'START HERE';
@@ -2676,6 +2681,35 @@ async function deleteGroupWithConfirm(g) {
 }
 
 document.getElementById('deleteGroupBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
+document.getElementById('autoPaceGroupBtn')?.addEventListener('click', () => {
+  const g = getGroup();
+  if (!g || !(g.tasks || []).length) return;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const startMs = new Date(`${todayIso}T12:00:00`).getTime();
+  const rawEndMs = g.due ? new Date(`${g.due}T12:00:00`).getTime() : startMs + 7 * 86400000;
+  const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
+  const spread = (idx, count, fromMs, toMs) => {
+    if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
+    return new Date(fromMs + Math.round(((toMs - fromMs) * idx) / (count - 1))).toISOString().slice(0, 10);
+  };
+  const total = g.tasks.length;
+  g.tasks.forEach((tk, i) => {
+    const tDue = spread(i, total, startMs, endMs);
+    const prevMs = i === 0 ? startMs : new Date(`${spread(i - 1, total, startMs, endMs)}T12:00:00`).getTime();
+    const curMs = new Date(`${tDue}T12:00:00`).getTime();
+    tk.due = `${tDue}T18:00`;
+    if (Array.isArray(tk.subtasks) && tk.subtasks.length) {
+      tk.subtasks.forEach((s, si) => {
+        s.due = spread(si, tk.subtasks.length, Math.min(prevMs, curMs), curMs);
+      });
+    }
+  });
+  if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  save();
+  renderGroups();
+  renderTasks();
+  toast(state.lang === 'id' ? `Jadwal ${total} tugas & sub-bab otomatis dibagi!` : `Paced ${total} tasks & steps before deadline!`);
+});
 document.getElementById('deleteGroupDirectBtn')?.addEventListener('click', () => deleteGroupWithConfirm(getGroup()));
 document.getElementById('archiveGroupDirectBtn')?.addEventListener('click', () => {
   const g = getGroup();

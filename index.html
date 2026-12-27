@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=30" />
+  <link rel="stylesheet" href="styles.css?v=31" />
 </head>
 <body>
   <div class="app">
@@ -294,6 +294,18 @@
           <div class="setting-right">
             <input class="time-pill" id="reminderTimeInput" type="time" value="20:00" />
             <button class="ghost-btn" id="enableNotifBtn" type="button" data-i18n="enableBtn">Allow</button>
+          </div>
+        </div>
+
+        <!-- Google Calendar Auto-Sync Row -->
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">Google Calendar</div>
+            <div class="meta" id="gcalStatusMeta">Not connected — auto-add deadlines</div>
+          </div>
+          <div class="setting-right">
+            <button class="ghost-btn" id="gcalSyncAllBtn" type="button" style="display:none">Sync all</button>
+            <button class="solid-btn" id="connectGcalBtn" type="button">Connect</button>
           </div>
         </div>
       </section>
@@ -903,11 +915,11 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=34"></script>
+  <script src="app.js?v=35"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
-  <script src="firebase-app.js?v=29"></script>
+  <script src="firebase-app.js?v=30"></script>
   <script src="spotify-app.js?v=6"></script>
   <script>
     if ('serviceWorker' in navigator) {

@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=10" />
+  <link rel="stylesheet" href="styles.css?v=11" />
 </head>
 <body>
   <div class="app">
@@ -387,7 +387,7 @@
         <select class="input-box" id="postTaskSelect"></select>
 
         <span class="field-lbl" data-i18n="privacyLabel">Visibility</span>
-        <div class="seg" id="postPrivacySeg" style="width:100%;display:grid;grid-template-columns:1fr 1fr 1fr">
+        <div class="seg seg-3" id="postPrivacySeg">
           <button class="seg-item active" data-post-privacy="public" type="button" data-i18n="visPublic">Public</button>
           <button class="seg-item" data-post-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
           <button class="seg-item" data-post-privacy="private" type="button" data-i18n="visPrivate">Private</button>
@@ -400,12 +400,16 @@
 
         <span class="field-lbl" data-i18n="musicLabel">Soundtrack (Spotify)</span>
         <div class="song-picker">
-          <button class="ghost-btn" id="spConnectInlineBtn" type="button" style="display:none;width:100%;justify-content:center">Connect Spotify</button>
-          <input class="input-box" id="spSearchInput" type="text" placeholder="Search Spotify or pick below..." style="display:none" />
+          <button class="music-trigger-row" id="openMusicSheetBtn" type="button">
+            <span class="music-trigger-left">
+              <span class="music-icon-pill">♪</span>
+              <span id="musicTriggerLabel">Add music from Spotify</span>
+            </span>
+            <span class="meta">›</span>
+          </button>
           <div id="spSelectedBadge" class="sp-selected-badge" style="display:none"></div>
-          <div id="spResultsList" class="sp-results-list"></div>
           <select class="input-box" id="postSongSelect" hidden></select>
-          <input class="input-box" id="postSpotifyUrl" type="url" placeholder="Or paste open.spotify.com/track/..." />
+          <input class="input-box" id="postSpotifyUrl" type="url" hidden />
         </div>
 
         <label class="field-lbl" for="postLink" data-i18n="linkLabel">Link (optional)</label>
@@ -624,6 +628,30 @@
     </div>
   </div>
 
+  <!-- SHEET: INSTAGRAM-STYLE SPOTIFY MUSIC PICKER -->
+  <div class="overlay" id="musicSheet" aria-hidden="true">
+    <div class="sheet sheet-tall" role="dialog" aria-modal="true">
+      <div class="grabber"></div>
+      <div class="sheet-content">
+        <div class="music-search-bar">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>
+          <input id="spSearchInput" type="text" placeholder="Search Spotify…" autocomplete="off" />
+          <button class="x-btn" data-close="musicSheet" type="button" aria-label="Close">✕</button>
+        </div>
+
+        <div class="task-filter-pills" id="spTabStrip">
+          <button class="tf-pill active" data-sp-tab="recent" type="button">Recent</button>
+          <button class="tf-pill" data-sp-tab="top" type="button">Top</button>
+          <button class="tf-pill" data-sp-tab="saved" type="button">Saved</button>
+        </div>
+
+        <button class="primary-full" id="spConnectInlineBtn" type="button" style="display:none;background:#1db954;color:#fff">Connect Spotify</button>
+        <div id="spStatusNote" class="meta" style="display:none;padding:6px 2px"></div>
+        <div id="spResultsList" class="sp-results-list"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- SHEET: ACCOUNT & SECURITY -->
   <div class="overlay" id="settingsSheet" aria-hidden="true">
     <div class="sheet" role="dialog" aria-modal="true">
@@ -743,7 +771,7 @@
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
   <script src="firebase-app.js?v=9"></script>
-  <script src="spotify-app.js?v=2"></script>
+  <script src="spotify-app.js?v=3"></script>
   <script>
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {

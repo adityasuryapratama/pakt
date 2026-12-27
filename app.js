@@ -1095,7 +1095,9 @@ function renderHeader() {
 }
 
 function renderFeed() {
-  document.getElementById('storyStrip').innerHTML = state.members
+  // Story strip: ONLY you + people you actually follow (no random strangers!)
+  const storyPeople = state.members.filter((m) => m.id === state.userId || m.following);
+  document.getElementById('storyStrip').innerHTML = storyPeople
     .map((m) => {
       const hasPost = state.posts.some((p) => p.authorId === m.id && p.visibility !== 'private');
       return `<div class="story" data-open-story="${m.id}"><div class="story-ring ${hasPost ? 'active' : ''}"><div class="story-inner">${avatarWithWorkload(m)}</div></div><span class="story-name">${esc(m.name || 'You')}</span></div>`;
@@ -1104,10 +1106,13 @@ function renderFeed() {
 
   const myGroupIds = new Set(state.groups.filter((g) => g.memberIds.includes(state.userId)).map((g) => g.id));
   const list = state.posts.filter((p) => {
-    if (p.visibility === 'private' && p.authorId !== state.userId) return false;
-    if (p.visibility === 'private' && state.feedFilter !== 'all') return false;
     const a = getMember(p.authorId);
-    if (state.feedFilter === 'following') return a.id === state.userId || a.following;
+    const isMine = p.authorId === state.userId;
+    if (p.visibility === 'private' && !isMine) return false;
+    // Only show YOU + people you actually FOLLOW in the home feed (Instagram privacy!)
+    if (!isMine && !a.following && !(state.feedFilter === 'group' && p.groupId && myGroupIds.has(p.groupId))) return false;
+    if (p.visibility === 'private' && state.feedFilter !== 'all') return false;
+    if (state.feedFilter === 'following') return isMine || a.following;
     if (state.feedFilter === 'group') return !p.groupId || myGroupIds.has(p.groupId);
     return true;
   });
@@ -2280,28 +2285,36 @@ function openNotifSheet() {
     body.innerHTML = `<p class="meta" style="padding:10px 0">${state.lang === 'id' ? 'Belum ada notifikasi.' : 'No notifications yet.'}</p>`;
     return document.getElementById('notifSheet').classList.add('open');
   }
+  const badgeCfg = {
+    like: { cls: 'nb-like', sym: '♥' },
+    comment: { cls: 'nb-comment', sym: '•' },
+    repost: { cls: 'nb-repost', sym: '↻' },
+    follow: { cls: 'nb-follow', sym: '+' },
+    follow_accepted: { cls: 'nb-repost', sym: '✓' },
+    follow_request: { cls: 'nb-req', sym: '?' },
+  };
   body.innerHTML = state.notifications
     .map((n) => {
       const sender = n.fromUid ? state.members.find((m) => m.id === n.fromUid) : null;
+      const b = badgeCfg[n.type] || { cls: 'nb-follow', sym: '·' };
       const avHtml = sender
-        ? `<div class="av-sm" style="cursor:pointer" data-open-profile="${esc(sender.id)}">${avatarWithWorkload(sender)}</div>`
-        : `<div class="av-sm" style="display:grid;place-items:center;font-weight:700;background:var(--accent-bg);color:var(--accent)">p</div>`;
-      const iconMap = { like: '♥', comment: '💬', repost: '↻', follow: '+', follow_request: '?', follow_accepted: '✓' };
+        ? `<div class="notif-av-wrap"><div class="av-sm">${avatarWithWorkload(sender)}</div><span class="notif-badge ${b.cls}">${b.sym}</span></div>`
+        : `<div class="notif-av-wrap"><div class="av-sm" style="display:grid;place-items:center;font-weight:800;background:var(--accent-bg);color:var(--accent)">p.</div><span class="notif-badge ${b.cls}">${b.sym}</span></div>`;
       const labelName = n.fromName || sender?.name || '';
       const bodyText = labelName && !(n.text || '').startsWith(labelName)
         ? `<strong>${esc(labelName)}</strong> ${esc(n.text || '')}`
         : esc(n.text || '');
       const actions = n.type === 'follow_request' && !n.resolved
-        ? `<div class="cam-btns" style="margin-top:8px">
+        ? `<div class="notif-actions">
              <button class="solid-btn" data-accept-req="${n.id}" data-from-uid="${esc(n.fromUid || '')}" type="button">${state.lang === 'id' ? 'Terima' : 'Accept'}</button>
              <button class="ghost-btn" data-decline-req="${n.id}" type="button">${state.lang === 'id' ? 'Tolak' : 'Decline'}</button>
            </div>`
         : '';
-      return `<div class="sheet-item" style="flex-direction:column;align-items:stretch">
-                <div style="display:flex;align-items:center;gap:10px" ${sender ? `data-open-profile="${esc(sender.id)}"` : ''}>
+      return `<div class="notif-row">
+                <div class="notif-top" ${sender ? `data-open-profile="${esc(sender.id)}"` : ''}>
                   ${avHtml}
-                  <div style="flex:1;min-width:0;font-size:0.84rem;line-height:1.35">${bodyText}</div>
-                  <div class="entry-meta" style="white-space:nowrap">${iconMap[n.type] ? iconMap[n.type] + ' ' : ''}${esc(n.time || 'Now')}</div>
+                  <div class="notif-copy">${bodyText}</div>
+                  <div class="notif-time">${esc(n.time || 'Now')}</div>
                 </div>
                 ${actions}
               </div>`;

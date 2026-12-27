@@ -3,7 +3,16 @@
   "short_name": "pakt.",
   "description": "Promises you actually keep. Split group tasks fairly, share quick proof, and keep your streak.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#ffffff",
-  "theme_color": "#e54d2e"
+  "theme_color": "#e54d2e",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
 }

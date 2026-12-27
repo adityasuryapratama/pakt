@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=31" />
+  <link rel="stylesheet" href="styles.css?v=32" />
 </head>
 <body>
   <div class="app">
@@ -256,8 +256,23 @@
         <!-- Minimal 7-day strip -->
         <div class="week-strip" id="weekStrip"></div>
 
-        <!-- Cross-group focus summary -->
-        <div class="focus-summary" id="focusSummaryBox"></div>
+        <!-- Cross-group dashboard summary -->
+        <div class="dash-stats" id="dashStatsGrid">
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="dashOpenLabel">Open</div>
+            <div class="dash-stat-num tabular" id="dashOpenNum">0</div>
+          </div>
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="dashDoneLabel">Done</div>
+            <div class="dash-stat-num tabular" id="dashDoneNum">0%</div>
+          </div>
+          <div class="dash-stat-card">
+            <div class="dash-stat-label" id="dashGroupsLabel">Groups</div>
+            <div class="dash-stat-num tabular" id="dashGroupsNum">0</div>
+          </div>
+        </div>
+        <div class="proj-bar-track dash-bar"><div class="proj-bar-fill" id="dashProgressBar" style="width:0%"></div></div>
+        <div class="focus-summary" id="focusSummaryBox" style="display:none"></div>
 
         <!-- Group Tasks assigned to you (synced live from Groups) -->
         <div class="section-label-row" style="margin-top:16px">
@@ -285,6 +300,23 @@
 
         <div class="divider"></div>
 
+        <!-- Calendar & Reminder Card -->
+        <div class="dash-cal-card">
+          <div class="dash-cal-head">
+            <div>
+              <div class="setting-title">Calendar</div>
+              <div class="meta" id="gcalStatusMeta">Export all deadlines in one tap</div>
+            </div>
+            <div class="setting-right">
+              <button class="solid-btn" id="exportAllIcsBtn" type="button">Export .ics</button>
+            </div>
+          </div>
+          <div class="dash-cal-actions">
+            <button class="ghost-btn" id="gcalSyncAllBtn" type="button" style="display:none">Sync all</button>
+            <button class="ghost-btn" id="connectGcalBtn" type="button">Google Sync</button>
+          </div>
+        </div>
+
         <!-- Reminder Row -->
         <div class="setting-row">
           <div>
@@ -294,18 +326,6 @@
           <div class="setting-right">
             <input class="time-pill" id="reminderTimeInput" type="time" value="20:00" />
             <button class="ghost-btn" id="enableNotifBtn" type="button" data-i18n="enableBtn">Allow</button>
-          </div>
-        </div>
-
-        <!-- Google Calendar Auto-Sync Row -->
-        <div class="setting-row">
-          <div>
-            <div class="setting-title">Google Calendar</div>
-            <div class="meta" id="gcalStatusMeta">Not connected — auto-add deadlines</div>
-          </div>
-          <div class="setting-right">
-            <button class="ghost-btn" id="gcalSyncAllBtn" type="button" style="display:none">Sync all</button>
-            <button class="solid-btn" id="connectGcalBtn" type="button">Connect</button>
           </div>
         </div>
       </section>
@@ -552,6 +572,10 @@
           <button class="acct-row" id="connectSpotifyBtn" type="button">
             <span>Spotify</span>
             <span class="meta" id="spotifyStatusMeta">Connect ›</span>
+          </button>
+          <button class="acct-row" id="settingsExportIcsBtn" type="button">
+            <span>Export all deadlines (.ics)</span>
+            <span class="meta">1-tap ›</span>
           </button>
           <button class="acct-row" id="settingsGcalBtn" type="button">
             <span>Google Calendar</span>
@@ -958,7 +982,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=36"></script>
+  <script src="app.js?v=37"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

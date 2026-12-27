@@ -128,21 +128,29 @@
     }
   }
 
-  function showErrorIfAny(res) {
+  async function showErrorIfAny(res) {
     if (!res?.error) { setStatus(''); return false; }
     const box = document.getElementById('spResultsList');
     const loginCta = document.getElementById('spConnectInlineBtn');
     if (box) box.innerHTML = '';
-    if (loginCta) {
-      loginCta.style.display = 'block';
-      loginCta.textContent = 'Reconnect Spotify';
-    }
+
     if (res.error === 'expired' || res.error === 'no_token') {
+      if (loginCta) {
+        loginCta.style.display = 'block';
+        loginCta.textContent = 'Connect Spotify';
+      }
       setStatus('Connect Spotify to browse your recent, top, or saved songs.');
+      return true;
+    }
+
+    // You DO have a token — don't loop Reconnect unnecessarily on 403!
+    if (loginCta) loginCta.style.display = 'none';
+    if (res.error === 'http_403') {
+      setStatus(`Spotify 403: ${res.detail || 'This Spotify account is not in User Management (add its exact email in developer.spotify.com/dashboard).'}`);
     } else if (res.detail) {
       setStatus(`Spotify (${res.error}): ${res.detail}`);
     } else {
-      setStatus(`Spotify error (${res.error}). Tap Reconnect Spotify above.`);
+      setStatus(`Spotify error (${res.error}).`);
     }
     return true;
   }

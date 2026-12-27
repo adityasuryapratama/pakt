@@ -3762,13 +3762,33 @@ function captureFrameCanvas(videoEl, mirror = false) {
   return c;
 }
 
+function drawCoverImage(ctx, src, dx, dy, dw, dh) {
+  const sw = src.videoWidth || src.width || 640;
+  const sh = src.videoHeight || src.height || 480;
+  const srcRatio = sw / sh;
+  const dstRatio = dw / dh;
+  let sx = 0, sy = 0, cw = sw, ch = sh;
+  if (srcRatio > dstRatio) {
+    cw = sh * dstRatio;
+    sx = (sw - cw) / 2;
+  } else {
+    ch = sw / dstRatio;
+    sy = (sh - ch) / 2;
+  }
+  ctx.drawImage(src, sx, sy, cw, ch, dx, dy, dw, dh);
+}
+
 document.getElementById('shutterBtn').addEventListener('click', async () => {
   const v = document.getElementById('camVideo');
   const mainFrame = captureFrameCanvas(v, camFacing === 'user');
   const prev = document.getElementById('camPreview');
 
   if (!dualCamMode) {
-    capturedImg = mainFrame.toDataURL('image/jpeg', 0.84);
+    const sq = document.createElement('canvas');
+    sq.width = 900;
+    sq.height = 900;
+    drawCoverImage(sq.getContext('2d'), mainFrame, 0, 0, 900, 900);
+    capturedImg = sq.toDataURL('image/jpeg', 0.84);
     stopCam();
     prev.src = capturedImg;
     prev.hidden = false;
@@ -3776,43 +3796,40 @@ document.getElementById('shutterBtn').addEventListener('click', async () => {
     return;
   }
 
-  // BeReal-style Dual Cam: auto-flip to opposite camera for PiP inset!
+  // Snapchat-style 1:1 Side-by-Side Dual Cam (left = selfie, right = back cam!)
   const cd = document.getElementById('camCountdown');
-  const nextFacing = camFacing === 'environment' ? 'user' : 'environment';
+  const firstFacing = camFacing;
+  const nextFacing = firstFacing === 'environment' ? 'user' : 'environment';
   cd.textContent = nextFacing === 'user' ? 'Selfie in 1s…' : 'Back in 1s…';
   cd.hidden = false;
   const ok = await startPostCamera(nextFacing);
   if (!ok) {
-    capturedImg = mainFrame.toDataURL('image/jpeg', 0.84);
+    cd.hidden = true;
+    const sq = document.createElement('canvas');
+    sq.width = 900;
+    sq.height = 900;
+    drawCoverImage(sq.getContext('2d'), mainFrame, 0, 0, 900, 900);
+    capturedImg = sq.toDataURL('image/jpeg', 0.84);
+    stopCam();
     prev.src = capturedImg;
     prev.hidden = false;
     document.getElementById('retakeBtn').hidden = false;
     return;
   }
   await new Promise((r) => setTimeout(r, 950));
-  const pipFrame = captureFrameCanvas(document.getElementById('camVideo'), nextFacing === 'user');
+  const secondFrame = captureFrameCanvas(document.getElementById('camVideo'), nextFacing === 'user');
+  const selfieFrame = firstFacing === 'user' ? mainFrame : secondFrame;
+  const backFrame = firstFacing === 'environment' ? mainFrame : secondFrame;
 
-  // Composite main shot + rounded corner PiP with crisp white border
   const out = document.createElement('canvas');
-  out.width = mainFrame.width;
-  out.height = mainFrame.height;
+  out.width = 900;
+  out.height = 900;
   const octx = out.getContext('2d');
-  octx.drawImage(mainFrame, 0, 0);
-  const pw = Math.round(out.width * 0.28);
-  const ph = Math.round(pw * 1.25);
-  const px = 20;
-  const py = 20;
-  const r = 20;
-  octx.save();
-  octx.beginPath();
-  octx.roundRect(px - 4, py - 4, pw + 8, ph + 8, r + 4);
-  octx.fillStyle = '#FFFFFF';
-  octx.fill();
-  octx.beginPath();
-  octx.roundRect(px, py, pw, ph, r);
-  octx.clip();
-  octx.drawImage(pipFrame, px, py, pw, ph);
-  octx.restore();
+  drawCoverImage(octx, selfieFrame, 0, 0, 450, 900);
+  drawCoverImage(octx, backFrame, 450, 0, 450, 900);
+  // Subtle clean seam line between halves
+  octx.fillStyle = 'rgba(255,255,255,0.22)';
+  octx.fillRect(449, 0, 2, 900);
 
   capturedImg = out.toDataURL('image/jpeg', 0.84);
   stopCam();

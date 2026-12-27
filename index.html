@@ -39,7 +39,7 @@
     .pd-scroll-area::-webkit-scrollbar{display:none}
     .pd-carousel{display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:8px 24px 12px;scrollbar-width:none;align-items:center;justify-content:safe center;transform-origin:center top;will-change:transform}
     .pd-carousel::-webkit-scrollbar{display:none}
-    .pd-slide{flex:0 0 auto;height:min(46dvh,420px);width:auto;max-width:100%;scroll-snap-align:center;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;opacity:.42;transform:scale(.92);transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .28s cubic-bezier(.22,1,.36,1);cursor:pointer}
+    .pd-slide{flex:0 0 auto;height:min(46dvh,420px);width:auto;max-width:100%;scroll-snap-align:center;border-radius:20px;overflow:hidden;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;opacity:.42;transform:scale(.92);transition:opacity .28s cubic-bezier(.22,1,.36,1),transform .28s cubic-bezier(.22,1,.36,1);cursor:pointer}
     .pd-slide.active{opacity:1;transform:scale(1);box-shadow:0 22px 54px rgba(0,0,0,.5)}
     .pd-slide img{width:100%;height:100%;object-fit:cover;display:block}
     .pd-slide-quote{padding:20px;text-align:center;font-size:1rem;font-weight:700;color:#fff;line-height:1.4}
@@ -77,9 +77,9 @@
     .pd-fullscreen-overlay.is-closing .pd-viewer{animation:pdOut .22s cubic-bezier(.4,0,1,1) forwards!important}
     .pgrid-card,.g-chip,.tf-pill,.st-pill,.solid-btn,.ghost-btn,.dash-stat-card,.acct-row,.tab-btn,.fab-btn{transition:transform .18s cubic-bezier(.22,1,.36,1),opacity .18s ease,background .18s ease}
     .pgrid-card:active,.solid-btn:active,.ghost-btn:active,.st-pill:active,.g-chip:active,.acct-row:active,.fab-btn:active{transform:scale(.94)}
-    .cam-frame{aspect-ratio:3/4!important;max-width:280px!important;width:100%!important;margin:0 auto!important;border-radius:18px!important;background:#0d0d0c!important}
+    .cam-frame{aspect-ratio:1/1!important;max-width:320px!important;width:100%!important;margin:0 auto!important;border-radius:18px!important;background:#0d0d0c!important}
     .cam-frame video,.cam-frame img,.cam-frame #camPreview{width:100%!important;height:100%!important;object-fit:cover!important}
-    .entry-media.is-photo,.pgrid-card,.pd-slide{aspect-ratio:3/4!important;border-radius:18px;overflow:hidden}
+    .entry-media.is-photo,.pgrid-card,.pd-slide{aspect-ratio:1/1!important;border-radius:18px;overflow:hidden}
     .entry-media.is-photo img,.pgrid-card img,.pd-slide img{width:100%!important;height:100%!important;object-fit:cover!important;display:block}
     @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
   </style>
@@ -1119,7 +1119,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=49"></script>
+  <script src="app.js?v=50"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

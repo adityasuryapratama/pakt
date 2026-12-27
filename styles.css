@@ -1170,7 +1170,7 @@ textarea {
 .cam-frame {
   border-radius: 18px;
   background: #0d0d0c;
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   max-width: 280px;
   width: 100%;
   margin: 0 auto;
@@ -1625,7 +1625,7 @@ textarea {
   overflow: hidden;
   background: var(--subtle);
   border: 1px solid var(--line);
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   padding: 12px;
   display: flex;
   flex-direction: column;
@@ -3297,7 +3297,7 @@ button:active {
 
 /* Show full uncropped photos in Feed (never slice top-left Dual Cam selfie!) */
 .entry-media.is-photo {
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   background: #0e0e0d;
   border-radius: 18px;
   overflow: hidden;
@@ -3919,7 +3919,7 @@ button:active {
   overflow: hidden;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  aspect-ratio: 3 / 4;
+  aspect-ratio: 1 / 1;
   max-height: 340px;
   display: flex;
   align-items: center;

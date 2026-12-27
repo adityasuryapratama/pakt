@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=8" />
+  <link rel="stylesheet" href="styles.css?v=9" />
 </head>
 <body>
   <div class="app">
@@ -355,9 +355,6 @@
         <button class="x-btn" data-close="postSheet" type="button" aria-label="Close">✕</button>
       </div>
       <form class="sheet-content" id="postForm">
-        <label class="field-lbl" for="postTaskSelect" data-i18n="whichTask">Task</label>
-        <select class="input-box" id="postTaskSelect"></select>
-
         <div class="cam-frame">
           <video id="camVideo" autoplay playsinline muted hidden></video>
           <img id="camPreview" alt="Preview" hidden />
@@ -378,11 +375,23 @@
           <button class="ghost-btn" id="retakeBtn" type="button" hidden data-i18n="retakeBtn">Retake</button>
         </div>
 
-        <label class="field-lbl" for="postNote" data-i18n="noteLabel">Note</label>
+        <label class="field-lbl" for="postNote" data-i18n="noteLabel">Caption</label>
         <textarea class="input-box" id="postNote" rows="2" data-i18n-placeholder="notePh" placeholder="What did you finish?" required></textarea>
 
-        <span class="field-lbl" data-i18n="tagFriendsLabel">Tag friends</span>
-        <div class="opt-strip" id="postTagChips"></div>
+        <label class="field-lbl" for="postTaskSelect" data-i18n="whichTask">Share to / Task</label>
+        <select class="input-box" id="postTaskSelect"></select>
+
+        <span class="field-lbl" data-i18n="privacyLabel">Visibility</span>
+        <div class="seg" id="postPrivacySeg" style="width:100%;display:grid;grid-template-columns:1fr 1fr 1fr">
+          <button class="seg-item active" data-post-privacy="public" type="button" data-i18n="visPublic">Public</button>
+          <button class="seg-item" data-post-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
+          <button class="seg-item" data-post-privacy="private" type="button" data-i18n="visPrivate">Private</button>
+        </div>
+
+        <div id="postTagWrap">
+          <span class="field-lbl" data-i18n="tagFriendsLabel">Tag friends</span>
+          <div class="opt-strip" id="postTagChips"></div>
+        </div>
 
         <span class="field-lbl" data-i18n="musicLabel">Soundtrack (Spotify)</span>
         <div class="song-picker">
@@ -390,13 +399,6 @@
             <option value="">No track</option>
           </select>
           <input class="input-box" id="postSpotifyUrl" type="url" placeholder="Or paste open.spotify.com/track/..." />
-        </div>
-
-        <span class="field-lbl" data-i18n="privacyLabel">Visibility</span>
-        <div class="seg" id="postPrivacySeg" style="width:100%;display:grid;grid-template-columns:1fr 1fr 1fr">
-          <button class="seg-item active" data-post-privacy="public" type="button" data-i18n="visPublic">Public</button>
-          <button class="seg-item" data-post-privacy="followers" type="button" data-i18n="visFollowers">Followers</button>
-          <button class="seg-item" data-post-privacy="private" type="button" data-i18n="visPrivate">Private</button>
         </div>
 
         <label class="field-lbl" for="postLink" data-i18n="linkLabel">Link (optional)</label>
@@ -729,7 +731,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

@@ -3195,7 +3195,7 @@ async function sharePostAsBeRealCard(post) {
   ctx.roundRect(cardX, cardY, cardW, cardH, cardR);
   ctx.stroke();
 
-  // 3. Top header row inside glass card: "pakt." + frosted date/handle pill
+  // 3. Top header row inside glass card: "showd." + frosted date/handle pill
   const innerPad = 50;
   const innerX = cardX + innerPad;
   const innerW = cardW - innerPad * 2;
@@ -3204,13 +3204,13 @@ async function sharePostAsBeRealCard(post) {
   ctx.textAlign = 'left';
   ctx.fillStyle = '#FFFFFF';
   ctx.font = '800 44px "Plus Jakarta Sans", Inter, sans-serif';
-  ctx.fillText('pakt', innerX, headY);
-  const paktW = ctx.measureText('pakt').width;
+  ctx.fillText('showd', innerX, headY);
+  const paktW = ctx.measureText('showd').width;
   ctx.fillStyle = '#E54D2E';
   ctx.fillText('.', innerX + paktW, headY);
 
   const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
-  const handleTxt = `${author.handle || '@pakt'}  ·  ${dateStr}`;
+  const handleTxt = `${author.handle || '@showd'}  ·  ${dateStr}`;
   ctx.font = '600 24px Inter, sans-serif';
   const hpW = ctx.measureText(handleTxt).width + 44;
   const hpH = 52;
@@ -3251,7 +3251,7 @@ async function sharePostAsBeRealCard(post) {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#FFFFFF';
     ctx.font = '700 48px "Plus Jakarta Sans", Inter, sans-serif';
-    ctx.fillText((post.caption || 'pakt.').slice(0, 26), W / 2, photoY + photoSize / 2 + 16);
+    ctx.fillText((post.caption || 'showd.').slice(0, 26), W / 2, photoY + photoSize / 2 + 16);
   }
   ctx.strokeStyle = 'rgba(255,255,255,0.18)';
   ctx.lineWidth = 2;
@@ -3332,14 +3332,14 @@ async function sharePostAsBeRealCard(post) {
   ctx.textAlign = 'center';
   ctx.fillStyle = 'rgba(255,255,255,0.6)';
   ctx.font = '600 24px Inter, sans-serif';
-  ctx.fillText('pakt.  ·  promise you actually keep', W / 2, cardY + cardH + 92);
+  ctx.fillText('showd.  ·  show up, show proof', W / 2, cardY + cardH + 92);
 
   c.toBlob(async (blob) => {
     if (!blob) return;
     const file = new File([blob], `pakt-${Date.now()}.png`, { type: 'image/png' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       try {
-        await navigator.share({ files: [file], title: 'pakt.' });
+        await navigator.share({ files: [file], title: 'showd.' });
         return;
       } catch {}
     }
@@ -3525,8 +3525,8 @@ document.getElementById('openInviteBtn').addEventListener('click', () => {
   if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
   document.getElementById('inviteUrlText').textContent = url;
   const msg = state.lang === 'id'
-    ? `Yuk gabung grup "${g.name}" (${g.course}) di pakt. buat bagi tugas & cek progres bareng:\n${url}`
-    : `Join our "${g.name}" (${g.course}) group on pakt. to split tasks & track progress:\n${url}`;
+    ? `Yuk gabung grup "${g.name}" (${g.course}) di showd. buat bagi tugas & cek progres bareng:\n${url}`
+    : `Join our "${g.name}" (${g.course}) group on showd. to split tasks & track progress:\n${url}`;
   document.getElementById('shareWaBtn').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
   renderInviteFriends();
   document.getElementById('inviteSheet').classList.add('open');
@@ -3724,7 +3724,7 @@ document.getElementById('addPersonalTaskForm').addEventListener('submit', async 
   save();
   renderTasks();
   if (due && window.paktFirebase?.getGcalToken?.()) {
-    const res = await window.paktFirebase.pushEventToGCal({ title, due, description: 'Personal task from pakt.' });
+    const res = await window.paktFirebase.pushEventToGCal({ title, due, description: 'Personal task from showd.' });
     if (res?.ok) toast(state.lang === 'id' ? 'Masuk ke Google Calendar!' : 'Added to Google Calendar!');
   }
 });
@@ -3758,7 +3758,7 @@ function exportAllDeadlinesIcs() {
     });
   });
   state.personalTasks.forEach((tk) => {
-    if (!tk.done && tk.due) addEv(tk.title, tk.due, 'Personal task from pakt.');
+    if (!tk.done && tk.due) addEv(tk.title, tk.due, 'Personal task from showd.');
   });
 
   if (!events.length) {
@@ -3767,7 +3767,7 @@ function exportAllDeadlinesIcs() {
   const ics = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//pakt.//Student Planner//EN',
+    'PRODID:-//showd.//Student Planner//EN',
     'CALSCALE:GREGORIAN',
     ...events,
     'END:VCALENDAR',
@@ -3807,7 +3807,7 @@ document.getElementById('gcalSyncAllBtn')?.addEventListener('click', async () =>
     });
   });
   state.personalTasks.forEach((tk) => {
-    if (!tk.done && tk.due) items.push({ title: tk.title, due: tk.due, description: 'Personal task from pakt.' });
+    if (!tk.done && tk.due) items.push({ title: tk.title, due: tk.due, description: 'Personal task from showd.' });
   });
   if (!items.length) {
     return toast(state.lang === 'id' ? 'Belum ada tugas ber-deadline untuk disinkron' : 'No dated tasks to sync yet');
@@ -4228,7 +4228,7 @@ function maybeShowPermissionsPrompt() {
   if (subEl) subEl.textContent = state.lang === 'id'
     ? 'Izinkan kamera & Google Calendar sekarang supaya check-in dan deadline jalan otomatis. Bisa diubah kapan aja di Settings.'
     : 'Allow camera & Google Calendar now so check-ins and deadlines work automatically. You can always change these in Settings.';
-  if (doneEl) doneEl.textContent = state.lang === 'id' ? 'Lanjut ke pakt.' : 'Continue to pakt.';
+  if (doneEl) doneEl.textContent = state.lang === 'id' ? 'Lanjut ke showd.' : 'Continue to showd.';
   updatePermissionLabels();
   sheet.classList.add('open');
 }

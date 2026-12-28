@@ -32,7 +32,7 @@ module.exports = async function handler(req, res) {
     : `Today is ${todayStr}. Suggest realistic sequential "due" dates (YYYY-MM-DD) starting from ${todayStr}.`;
 
   const languageName = lang === 'en' ? 'English' : 'Bahasa Indonesia';
-  const prompt = `You are an anti-deadliner student project planner for "pakt.".
+  const prompt = `You are an anti-deadliner student project planner for "showd.".
 Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 clear, concrete tasks for ${memberCount} students.
 ${scheduleNote}
 Respond strictly in ${languageName}. Return ONLY a JSON object:

@@ -1,4 +1,4 @@
-# pakt.
+# showd.
 
 > Promises you actually keep.
 

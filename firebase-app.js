@@ -572,7 +572,7 @@
     localStorage.setItem(PENDING_JOIN_KEY, initJoinParam);
     // Show welcoming note right on the Login screen if not signed in
     const tagline = document.querySelector('.auth-brand .meta');
-    if (tagline) tagline.textContent = "You're invited to a group on pakt. Sign in to join!";
+    if (tagline) tagline.textContent = "You're invited to a group on showd. Sign in to join!";
   }
 
   async function tryJoinFromUrl() {
@@ -688,7 +688,7 @@
         },
         body: JSON.stringify({
           summary: title,
-          description: description || 'Synced from pakt.',
+          description: description || 'Synced from showd.',
           start: { dateTime: startDate.toISOString() },
           end: { dateTime: endDate.toISOString() },
         }),

@@ -1175,26 +1175,202 @@ function memberStatusInGroup(group, memberId) {
   return 'doing';
 }
 
-/* First-Time Contextual Section Tutorials (shown ONCE per tab!) */
+/* First-Time Contextual Section Tutorials + Interactive 5-Step Guided Tour */
 const TIPS_STORAGE_KEY = 'showd_tips_seen_v1';
+const TOUR_STORAGE_KEY = 'showd_tour_done_v1';
 const SECTION_TIPS = {
   feed: {
-    en: 'Daily proof from friends you follow. Tap + in the middle to snap a 1:1 Dual Cam update!',
-    id: 'Bukti progres harian dari teman yang kamu follow. Ketuk + di tengah buat foto Dual Cam 1:1!',
+    step: 0,
+    en: 'Switch to Explore for recommended community posts & starter ideas.',
+    id: 'Pindah ke Explore buat rekomendasi konten & ide check-in baru.',
   },
   groups: {
-    en: 'Create a group, share the live invite link, then tap Auto-split so AI plans chapters & dates.',
-    id: 'Buat grup, bagikan link invite, lalu ketuk Auto-split biar AI bagi bab & jadwal anti-deadliner.',
+    step: 2,
+    en: 'Create a group, share the invite link, then let AI split your PDF/brief.',
+    id: 'Buat grup, share link invite, lalu biarkan AI bagi bab dari PDF/teks.',
   },
   tasks: {
-    en: 'Your group & personal milestones live here — overdue tasks get a 1-tap Reschedule button.',
-    id: 'Semua target grup & pribadi ngumpul di sini — tugas yang telat punya tombol Jadwal ulang 1-tap.',
+    step: 3,
+    en: 'Track all deadlines here — overdue tasks get a 1-tap Reschedule.',
+    id: 'Pantau semua deadline — tugas telat punya tombol Jadwal ulang 1-tap.',
   },
   you: {
-    en: 'Tap your @handle to copy your unique ID. Tap any post to see viewers, replies & glass Story share!',
-    id: 'Ketuk @handle buat salin ID unikmu. Ketuk postingan buat lihat penonton, balas komen & share Story!',
+    step: 4,
+    en: 'Tap your @handle to copy your unique ID so friends can find you.',
+    id: 'Ketuk @handle buat salin ID unikmu biar teman gampang nyari.',
   },
 };
+
+const TOUR_STEPS = [
+  {
+    tab: 'feed',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    title: { en: 'Feed & Explore', id: 'Feed & Rekomendasi' },
+    desc: {
+      en: 'See real progress from people you follow — and discover recommended updates anytime.',
+      id: 'Lihat progres asli dari teman yang kamu follow — plus konten rekomendasi biar nggak sepi.',
+    },
+    bullets: {
+      en: [
+        'Orange story ring = new update you haven\'t opened yet.',
+        'Tap Explore to browse public community posts & starter ideas.',
+        'Search stays private: results only appear after you type a name or @id.',
+      ],
+      id: [
+        'Lingkaran story oranye = update baru yang belum kamu buka.',
+        'Buka tab Explore buat lihat postingan publik & ide mulai cepat.',
+        'Pencarian tetap privat: hasil baru muncul setelah kamu ketik nama / @id.',
+      ],
+    },
+    hint: { en: 'Try: Tap Explore or the Search icon at top right.', id: 'Coba: Ketuk Explore atau ikon Search di kanan atas.' },
+  },
+  {
+    tab: 'feed',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>',
+    title: { en: '1:1 Dual Cam Proof', id: 'Foto Bukti Dual Cam 1:1' },
+    desc: {
+      en: 'Post quick photo proof Snapchat-style — front camera first, then your workspace.',
+      id: 'Drop bukti progres ala Snapchat — kamera depan dulu, baru kamera belakang.',
+    },
+    bullets: {
+      en: [
+        'Tap the orange + button in the center of the bottom bar.',
+        'Snap in Dual mode so both sides stay crisp in a 1:1 frame.',
+        'Link a task, add a quick note, or attach a Spotify song.',
+      ],
+      id: [
+        'Ketuk tombol + oranye di tengah bawah layar.',
+        'Pakai mode Dual biar kedua foto pas di frame 1:1 tanpa terpotong.',
+        'Kaitkan ke tugas, tambah caption, atau tempel lagu Spotify.',
+      ],
+    },
+    hint: { en: 'Try: Tap the orange + button when you\'re ready to check in.', id: 'Coba: Ketuk tombol + oranye pas siap check-in.' },
+  },
+  {
+    tab: 'groups',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    title: { en: 'Groups & AI Auto-Split', id: 'Grup & AI Auto-Split' },
+    desc: {
+      en: 'Turn messy assignments or PDFs into fair chapters, subchapters & realistic dates.',
+      id: 'Ubah brief tugas atau PDF jadi bab, subbab, dan jadwal anti-deadliner otomatis.',
+    },
+    bullets: {
+      en: [
+        'Tap + New, pick your team size, then share the invite link on WhatsApp.',
+        'Open Auto-split: paste instructions or upload a PDF brief.',
+        'Archive or delete finished groups directly from the banner.',
+      ],
+      id: [
+        'Ketuk + New, pilih jumlah orang, lalu bagikan link invite ke WA.',
+        'Buka Auto-split: tempel teks instruksi atau upload file PDF.',
+        'Arsipkan atau hapus grup yang udah kelar langsung dari banner.',
+      ],
+    },
+    hint: { en: 'Try: Open the Groups tab and tap + New.', id: 'Coba: Buka tab Groups lalu ketuk + New.' },
+  },
+  {
+    tab: 'tasks',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    title: { en: 'Today & Calendar Sync', id: 'Today & Sinkron Kalender' },
+    desc: {
+      en: 'Never miss a deadline with one dashboard for group & personal tasks.',
+      id: 'Semua tugas grup & pribadi ngumpul di satu dashboard lengkap sama Piko.',
+    },
+    bullets: {
+      en: [
+        'Missed a daily target? Tap Reschedule to spread tasks fairly.',
+        'Export all deadlines as .ics (zero warnings) or connect Google Calendar.',
+        'Piko reacts live to overdue, due-today, and completed milestones.',
+      ],
+      id: [
+        'Target harian lewat? Ketuk Jadwal ulang biar tugas otomatis dibagi ulang.',
+        'Export semua deadline jadi file .ics atau sambungkan Google Calendar.',
+        'Maskot Piko merespons progres aslimu secara otomatis.',
+      ],
+    },
+    hint: { en: 'Try: Open Today to check overdue alerts & Calendar export.', id: 'Coba: Buka Today buat cek pengingat & export kalender.' },
+  },
+  {
+    tab: 'you',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>',
+    title: { en: 'Your Profile & Story Share', id: 'Profil, @handle & Share Story' },
+    desc: {
+      en: 'Share your unique ID, track who viewed your posts & post clean IG Story cards.',
+      id: 'Bagikan ID unikmu, cek siapa yang nonton, & share kartu IG Story kaca.',
+    },
+    bullets: {
+      en: [
+        'Tap your @handle at the top of You to copy your unique ID.',
+        'Tap any post in your grid to preview, check viewers & reply to comments.',
+        'Use the ⋯ menu to edit, delete, or share a frosted-glass Story card.',
+      ],
+      id: [
+        'Ketuk @handle di atas profil buat salin ID unikmu.',
+        'Ketuk postingan di grid buat preview, lihat penonton & balas komen.',
+        'Pakai menu ⋯ buat edit, hapus, atau share kartu Story kaca.',
+      ],
+    },
+    hint: { en: 'Tip: Replay this tour anytime in Settings → Replay tutorials.', id: 'Tips: Ulangi tur kapan aja di Settings → Ulangi tutorial.' },
+  },
+];
+
+let activeTourIdx = 0;
+
+function renderTourStep() {
+  const ov = document.getElementById('tourOverlay');
+  const s = TOUR_STEPS[activeTourIdx];
+  if (!ov || !s) return;
+  const lang = state.lang === 'id' ? 'id' : 'en';
+  document.getElementById('tourStepBadge').textContent = `${activeTourIdx + 1} / ${TOUR_STEPS.length}`;
+  document.getElementById('tourProgressFill').style.width = `${((activeTourIdx + 1) / TOUR_STEPS.length) * 100}%`;
+  document.getElementById('tourVisual').innerHTML = s.icon;
+  document.getElementById('tourTitle').textContent = s.title[lang];
+  document.getElementById('tourDesc').textContent = s.desc[lang];
+  document.getElementById('tourBullets').innerHTML = s.bullets[lang].map((b) => `<li>${esc(b)}</li>`).join('');
+  document.getElementById('tourHint').textContent = s.hint[lang];
+  document.getElementById('tourSkipBtn').textContent = lang === 'id' ? 'Lewati' : 'Skip';
+  const backBtn = document.getElementById('tourBackBtn');
+  backBtn.textContent = lang === 'id' ? 'Kembali' : 'Back';
+  backBtn.style.visibility = activeTourIdx === 0 ? 'hidden' : 'visible';
+  const nextBtn = document.getElementById('tourNextBtn');
+  nextBtn.textContent = activeTourIdx === TOUR_STEPS.length - 1
+    ? (lang === 'id' ? 'Mulai pakai showd.' : 'Start using showd.')
+    : (lang === 'id' ? 'Lanjut' : 'Next');
+}
+
+function startGuidedTour(startIdx = 0) {
+  activeTourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, startIdx));
+  const ov = document.getElementById('tourOverlay');
+  if (!ov) return;
+  renderTourStep();
+  ov.classList.add('open');
+  ov.setAttribute('aria-hidden', 'false');
+}
+
+function closeGuidedTour(markDone = true) {
+  const ov = document.getElementById('tourOverlay');
+  if (ov) {
+    ov.classList.remove('open');
+    ov.setAttribute('aria-hidden', 'true');
+  }
+  if (markDone) {
+    try { localStorage.setItem(TOUR_STORAGE_KEY, '1'); } catch {}
+  }
+}
+
+document.getElementById('tourSkipBtn')?.addEventListener('click', () => closeGuidedTour(true));
+document.getElementById('tourBackBtn')?.addEventListener('click', () => {
+  if (activeTourIdx > 0) { activeTourIdx -= 1; renderTourStep(); }
+});
+document.getElementById('tourNextBtn')?.addEventListener('click', () => {
+  if (activeTourIdx < TOUR_STEPS.length - 1) {
+    activeTourIdx += 1;
+    renderTourStep();
+  } else {
+    closeGuidedTour(true);
+    toast(state.lang === 'id' ? 'Siap! Selamat mencoba showd.' : 'You\'re all set — welcome to showd.');
+  }
+});
 
 function getSeenTips() {
   try { return JSON.parse(localStorage.getItem(TIPS_STORAGE_KEY) || '{}') || {}; } catch { return {}; }
@@ -1210,8 +1386,9 @@ function renderSectionTip(tab) {
   if (seen[tab]) return;
   const card = document.createElement('div');
   card.className = 'coach-tip-card';
-  card.innerHTML = `<span class="coach-tip-text">${esc(state.lang === 'id' ? cfg.id : cfg.en)}</span><button class="coach-tip-btn" type="button">${state.lang === 'id' ? 'Paham' : 'Got it'}</button>`;
-  card.querySelector('.coach-tip-btn')?.addEventListener('click', () => {
+  card.innerHTML = `<span class="coach-tip-text">${esc(state.lang === 'id' ? cfg.id : cfg.en)}</span><div class="coach-tip-actions"><button class="coach-tip-btn ghost" data-open-tour="${cfg.step}" type="button">${state.lang === 'id' ? 'Panduan' : 'Guide'}</button><button class="coach-tip-btn" type="button">${state.lang === 'id' ? 'OK' : 'Got it'}</button></div>`;
+  card.querySelector('[data-open-tour]')?.addEventListener('click', () => startGuidedTour(cfg.step));
+  card.querySelector('.coach-tip-btn:not(.ghost)')?.addEventListener('click', () => {
     const next = getSeenTips();
     next[tab] = true;
     try { localStorage.setItem(TIPS_STORAGE_KEY, JSON.stringify(next)); } catch {}
@@ -1278,6 +1455,9 @@ function renderFeed() {
     const a = getMember(p.authorId);
     const isMine = p.authorId === state.userId;
     if (p.visibility === 'private' && !isMine) return false;
+    if (state.feedFilter === 'explore') {
+      return p.visibility !== 'private';
+    }
     // Only show YOU + people you actually FOLLOW in the home feed (Instagram privacy!)
     if (!isMine && !a.following && !(state.feedFilter === 'group' && p.groupId && myGroupIds.has(p.groupId))) return false;
     if (p.visibility === 'private' && state.feedFilter !== 'all') return false;
@@ -1286,7 +1466,61 @@ function renderFeed() {
     return true;
   });
 
-  document.getElementById('feedStream').innerHTML = list.length
+  const isId = state.lang === 'id';
+  const recCards = [
+    {
+      badge: isId ? 'Ide Check-in' : 'Check-in idea',
+      title: isId ? 'Foto bukti 1:1 pertamamu' : 'Drop your first 1:1 proof',
+      sub: isId ? 'Dual Cam depan + belakang biar streak langsung mulai.' : 'Snap front + back Dual Cam and start your streak.',
+      cta: isId ? 'Buka kamera →' : 'Open camera →',
+      action: 'cam',
+    },
+    {
+      badge: isId ? 'AI Auto-split' : 'AI Auto-split',
+      title: isId ? 'Bagi tugas dari PDF / teks' : 'Split a PDF or brief with AI',
+      sub: isId ? 'Otomatis jadi bab, subbab & deadline anti-deadliner.' : 'Turn briefs into chapters, subchapters & paced dates.',
+      cta: isId ? 'Buat grup →' : 'Start a group →',
+      action: 'group',
+    },
+    {
+      badge: isId ? 'Teman' : 'Friends',
+      title: isId ? 'Cari teman pakai @id / Kontak' : 'Find friends via @id or Contacts',
+      sub: isId ? 'Ajak teman satu kelompok atau sinkron dari kontak HP.' : 'Invite teammates or discover friends from contacts.',
+      cta: isId ? 'Cari teman →' : 'Search friends →',
+      action: 'search',
+    },
+    {
+      badge: isId ? 'Panduan' : 'Walkthrough',
+      title: isId ? 'Tur singkat 5 langkah' : '5-step interactive tour',
+      sub: isId ? 'Pelajari semua fitur showd. biar makin gampang.' : 'Learn how Feed, Dual Cam, AI Groups & Calendar work.',
+      cta: isId ? 'Mulai tur →' : 'Start tour →',
+      action: 'tour',
+    },
+  ];
+
+  const showRecommended = state.feedFilter === 'explore' || list.length < 3;
+  const recHtml = showRecommended
+    ? `<section class="rec-section">
+        <div class="rec-head">
+          <h3>${isId ? 'Rekomendasi untukmu' : 'Recommended for you'}</h3>
+          <span class="meta">${isId ? 'Mulai cepat' : 'Starter ideas'}</span>
+        </div>
+        <div class="rec-grid">
+          ${recCards
+            .map(
+              (c) => `<button class="rec-card" data-rec-action="${c.action}" type="button">
+                <span class="rec-badge">${esc(c.badge)}</span>
+                <span class="rec-title">${esc(c.title)}</span>
+                <span class="rec-sub">${esc(c.sub)}</span>
+                <span class="rec-cta">${esc(c.cta)}</span>
+              </button>`
+            )
+            .join('')}
+        </div>
+      </section>`
+    : '';
+
+  document.getElementById('feedStream').innerHTML = (list.length
     ? list
         .map((p) => {
           const a = getMember(p.authorId);
@@ -1351,7 +1585,17 @@ function renderFeed() {
             </article>`;
         })
         .join('')
-    : `<div class="feed-empty-card"><p class="meta">${t('emptyFeed')}</p><button class="solid-btn" type="button" onclick="document.getElementById('openSearchUsersBtn')?.click()">${state.lang === 'id' ? 'Cari teman' : 'Find friends'}</button></div>`;
+    : `<div class="feed-empty-card"><p class="meta">${t('emptyFeed')}</p><button class="solid-btn" type="button" onclick="document.getElementById('openSearchUsersBtn')?.click()">${state.lang === 'id' ? 'Cari teman' : 'Find friends'}</button></div>`) + recHtml;
+
+  document.querySelectorAll('[data-rec-action]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const act = btn.dataset.recAction;
+      if (act === 'cam') document.getElementById('openCamBtn')?.click();
+      else if (act === 'group') { switchTab('groups'); document.getElementById('openNewGroupBtn')?.click(); }
+      else if (act === 'search') document.getElementById('openSearchUsersBtn')?.click();
+      else if (act === 'tour') startGuidedTour(0);
+    });
+  });
 }
 
 const ST_CLS = { todo: 'st-todo', doing: 'st-doing', stuck: 'st-stuck', done: 'st-done' };
@@ -2217,6 +2461,8 @@ function renderOnboarding() {
   if (obImg) obImg.src = avatarImgUrl(me);
   const nameInp = document.getElementById('obNameInput');
   if (nameInp && document.activeElement !== nameInp) nameInp.value = me.name || '';
+  const handleInp = document.getElementById('obHandleInput');
+  if (handleInp && document.activeElement !== handleInp) handleInp.value = me.handle || '';
   document.getElementById('obGlassesBtn')?.classList.toggle('active', !!me.avatar.glasses);
   const obReal = document.getElementById('obRealPhotoBtn');
   if (obReal) {
@@ -3546,10 +3792,13 @@ document.getElementById('profileHandleTop')?.addEventListener('click', async () 
 });
 
 document.getElementById('replayTipsBtn')?.addEventListener('click', () => {
-  try { localStorage.removeItem(TIPS_STORAGE_KEY); } catch {}
+  try {
+    localStorage.removeItem(TIPS_STORAGE_KEY);
+    localStorage.removeItem(TOUR_STORAGE_KEY);
+  } catch {}
   closeSheet('settingsHubSheet');
   renderSectionTip(state.activeTab || 'feed');
-  toast(state.lang === 'id' ? 'Tutorial diaktifkan lagi!' : 'Tutorials reset — check each tab!');
+  startGuidedTour(0);
 });
 
 document.getElementById('findContactsBtn')?.addEventListener('click', async () => {
@@ -4200,12 +4449,19 @@ document.getElementById('enableNotifBtn').addEventListener('click', async () => 
   const p = await Notification.requestPermission();
   updateNotifMeta();
   if (p === 'granted') {
-    new Notification('Bareng', { body: `Daily nudge set for ${state.reminderTime}` });
+    new Notification('showd.', { body: `Daily nudge set for ${state.reminderTime}` });
   }
 });
 
 document.getElementById('resetBtn').addEventListener('click', () => {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem('pakt_perms_asked_v1');
+    localStorage.removeItem(TIPS_STORAGE_KEY);
+    localStorage.removeItem(TOUR_STORAGE_KEY);
+    localStorage.removeItem('pakt_cam_allowed');
+  } catch {}
+  window.paktFirebase?.auth?.signOut?.().catch(() => {});
   state = clone(DEFAULT_STATE);
   renderAll();
   toast(t('resetToast'));
@@ -4267,7 +4523,21 @@ document.getElementById('obRealPhotoBtn').addEventListener('click', () => {
 document.getElementById('obNameInput').addEventListener('input', (e) => {
   const val = e.target.value;
   getMe().name = val;
-  getMe().handle = val.trim() ? `@${val.trim().toLowerCase().replace(/[^a-z0-9]/g, '')}` : '@me';
+  const hInp = document.getElementById('obHandleInput');
+  if (!hInp || !hInp.dataset.touched) {
+    const clean = val.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+    getMe().handle = clean ? `@${clean}` : '@me';
+    if (hInp) hInp.value = getMe().handle;
+  }
+  save();
+});
+document.getElementById('obHandleInput')?.addEventListener('input', (e) => {
+  e.target.dataset.touched = '1';
+  let raw = e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, '');
+  if (raw.length > 20) raw = raw.slice(0, 20);
+  const formatted = raw ? `@${raw}` : '@';
+  if (e.target.value !== formatted) e.target.value = formatted;
+  getMe().handle = formatted;
   save();
 });
 document.getElementById('obFinishBtn').addEventListener('click', () => {
@@ -4276,8 +4546,9 @@ document.getElementById('obFinishBtn').addEventListener('click', () => {
     document.getElementById('obNameInput').focus();
     return toast(state.lang === 'id' ? 'Isi namamu dulu ya!' : 'Enter your name first');
   }
+  const hRaw = (document.getElementById('obHandleInput')?.value || '').replace(/[^a-zA-Z0-9_]/g, '').toLowerCase();
   getMe().name = trimmed;
-  getMe().handle = `@${trimmed.toLowerCase().replace(/[^a-z0-9]/g, '') || 'me'}`;
+  getMe().handle = `@${hRaw || trimmed.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'me'}`;
   state.onboarded = true;
   const focusTabMap = { groups: 'groups', study: 'feed', exams: 'tasks', side: 'feed' };
   state.activeTab = focusTabMap[state.focus] || 'feed';
@@ -4354,6 +4625,9 @@ document.getElementById('settingsGcalSyncBtn')?.addEventListener('click', () => 
 });
 document.getElementById('permDoneBtn')?.addEventListener('click', () => {
   document.getElementById('permissionsSheet')?.classList.remove('open');
+  if (localStorage.getItem(TOUR_STORAGE_KEY) !== '1') {
+    setTimeout(() => startGuidedTour(0), 260);
+  }
 });
 document.getElementById('openSettingsBtn').addEventListener('click', () => {
   closeSheet('settingsHubSheet');

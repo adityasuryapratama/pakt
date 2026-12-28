@@ -467,19 +467,35 @@
       return;
     }
 
+    // Brand-new account (or wiped Firebase database): ALWAYS reset to a fresh setup flow!
+    const keepLang = state.lang || 'en';
+    const keepTheme = state.theme || 'light';
+    try {
+      localStorage.removeItem('pakt_perms_asked_v1');
+      localStorage.removeItem('showd_tips_seen_v1');
+      localStorage.removeItem('showd_tour_done_v1');
+    } catch {}
+    state = clone(DEFAULT_STATE);
+    state.lang = keepLang;
+    state.theme = keepTheme;
+    state.accountEmail = user.email || '';
+    state.signedIn = true;
+    state.onboarded = false;
+
     const me = getMe();
     const gName = user.displayName || (user.email ? user.email.split('@')[0] : '');
-    state.accountEmail = user.email || user.phoneNumber || state.accountEmail;
-    state.signedIn = true;
-    if (!me.name && gName) {
+    if (gName) {
       me.name = gName.split(' ')[0].slice(0, 16);
-      me.handle = `@${me.name.toLowerCase().replace(/[^a-z0-9]/g, '') || 'me'}`;
+      me.handle = `@${me.name.toLowerCase().replace(/[^a-z0-9_]/g, '') || 'user'}`;
+    } else {
+      me.name = '';
+      me.handle = '@';
     }
-    if (user.photoURL && !me.avatar.rawPhoto) me.avatar.rawPhoto = user.photoURL;
-    pushStateNow(state);
+    if (user.photoURL) me.avatar.rawPhoto = user.photoURL;
+    save();
 
-    if (typeof startOnboarding === 'function' && !state.onboarded) startOnboarding();
-    else { save(); renderAll(); }
+    if (typeof startOnboarding === 'function') startOnboarding();
+    else renderAll();
   }
 
   auth.onAuthStateChanged((user) => {
@@ -532,8 +548,7 @@
           } else toastSafe(err.message || 'Sign-in failed');
         }
       } else {
-        state.accountEmail = email;
-        if (typeof startOnboarding === 'function') startOnboarding();
+        toastSafe('Enter a valid email and password (min. 6 chars)');
       }
     });
   }

@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=36" />
+  <link rel="stylesheet" href="styles.css?v=37" />
   <style>
     /* Critical inline safety + silky-smooth BeReal x IG motion for Post Viewer */
     .pd-fullscreen-overlay{position:fixed;inset:0;padding:0!important;margin:0;z-index:200;background:#080808!important;display:none;align-items:stretch!important;justify-content:center;overflow:hidden}
@@ -349,6 +349,13 @@
           </div>
         </div>
         <div class="proj-bar-track dash-bar"><div class="proj-bar-fill" id="dashProgressBar" style="width:0%"></div></div>
+        <div class="overdue-banner" id="overdueBanner" style="display:none">
+          <div style="min-width:0;flex:1">
+            <div class="overdue-title" id="overdueTitle">Overdue tasks</div>
+            <div class="meta" id="overdueSub">Reschedule them before the final deadline.</div>
+          </div>
+          <button class="solid-btn" id="autoRescheduleBtn" type="button">Reschedule</button>
+        </div>
         <div class="focus-summary" id="focusSummaryBox" style="display:none"></div>
 
         <!-- Group Tasks assigned to you (synced live from Groups) -->
@@ -595,14 +602,15 @@
         <label class="field-lbl" for="ngName" data-i18n="groupNameLabel">Group name</label>
         <input class="input-box" id="ngName" type="text" placeholder="e.g. Macro Paper" required />
 
-        <label class="field-lbl" for="ngCourse" data-i18n="courseLabel">Course / tag</label>
-        <input class="input-box" id="ngCourse" type="text" placeholder="e.g. ECON201" required />
+        <label class="field-lbl" for="ngCourse" id="ngCourseLabel">Group / Subject code</label>
+        <input class="input-box" id="ngCourse" type="text" placeholder="e.g. ECON201 or Team A" required />
 
         <label class="field-lbl" for="ngDue" data-i18n="dueLabel">Due date</label>
         <input class="input-box" id="ngDue" type="date" required />
 
-        <label class="field-lbl" for="ngMembers" data-i18n="membersLabel">Teammates (comma separated)</label>
-        <input class="input-box" id="ngMembers" type="text" placeholder="e.g. Hana, Leo, Maya" />
+        <label class="field-lbl" for="ngSize" id="ngSizeLabel">Team size (people)</label>
+        <input class="input-box" id="ngSize" type="number" min="1" max="12" value="3" required />
+        <p class="meta team-size-hint" id="ngInviteHint">After creating, you'll get a live invite link, WhatsApp share, and Followers list automatically.</p>
 
         <button class="primary-full" type="submit" data-i18n="createGroupBtn">Create group</button>
       </form>
@@ -1133,7 +1141,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=56"></script>
+  <script src="app.js?v=57"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

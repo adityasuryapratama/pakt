@@ -28,15 +28,21 @@ module.exports = async function handler(req, res) {
   const todayStr = today || new Date().toISOString().slice(0, 10);
   const dueStr = groupDue || '';
   const scheduleNote = dueStr
-    ? `Today is ${todayStr} and the FINAL deadline is ${dueStr}. Prevent procrastination (anti-deadliner!): spread task and subtask "due" dates (YYYY-MM-DD) evenly from ${todayStr} up to at least 1 day before ${dueStr} (leave the last day as buffer/submission check when possible). Put foundational/research chapters earlier and deck/final review last.`
-    : `Today is ${todayStr}. Suggest realistic sequential "due" dates (YYYY-MM-DD) starting from ${todayStr}.`;
+    ? `Today is ${todayStr} and the FINAL assignment deadline is ${dueStr}.
+Anti-Deadline Mode rules:
+- Order tasks strictly by logical dependency (research/planning first -> drafting/building -> testing/review -> dedicated final revision & submission check).
+- Spread task and subtask "due" dates (YYYY-MM-DD) realistically from ${todayStr} up to AT LEAST 1 day before ${dueStr} so there is dedicated revision/buffer time before submission (unless ${todayStr} and ${dueStr} are the same day).
+- Make the final task explicitly a Revision / QA / Final Submission Check step.
+- Balance effort points ("pts": 1|2|3) fairly for ${memberCount} team member(s).`
+    : `Today is ${todayStr}. Order tasks by dependency, end with a Revision & Final Check task, and suggest sequential "due" dates (YYYY-MM-DD) starting from ${todayStr}.`;
 
   const languageName = lang === 'en' ? 'English' : 'Bahasa Indonesia';
-  const prompt = `You are an anti-deadliner student project planner for "showd.".
-Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 clear, concrete tasks for ${memberCount} students.
+  const prompt = `You are a smart anti-deadliner student project planner for "showd.".
+Break this assignment brief${pdfName ? ` (PDF: ${pdfName})` : ''} into 4 to 7 clear, concrete chapters/tasks for ${memberCount} student(s).
 ${scheduleNote}
-Respond strictly in ${languageName}. Return ONLY a JSON object:
-{"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"due":"YYYY-MM-DD","note":"1-sentence scope","subtasks":[{"title":"step 1","due":"YYYY-MM-DD"},{"title":"step 2","due":"YYYY-MM-DD"}]}]}.
+IMPORTANT: Every task title, note, and subtask title MUST be written strictly in ${languageName}.
+Return ONLY a JSON object:
+{"tasks":[{"title":"...","level":"light"|"med"|"heavy","pts":1|2|3,"due":"YYYY-MM-DD","note":"1-sentence concrete scope","subtasks":[{"title":"step 1","due":"YYYY-MM-DD"},{"title":"step 2","due":"YYYY-MM-DD"}]}]}.
 ${text ? `Brief:\n${text}` : ''}`;
 
   // 1. If GROQ_API_KEY is configured and input is text, use Groq (~0.3s–1s blazing fast!)

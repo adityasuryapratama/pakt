@@ -1420,20 +1420,35 @@ function renderGroups() {
   document.getElementById('activeGroupProgress').textContent = `${done}/${g.tasks.length}`;
   document.getElementById('activeGroupBar').style.width = `${pct}%`;
 
-  // Update Piko Mascot Companion Mood
+  // Update Piko Mascot Companion Mood from REAL progress (done, overdue, stuck, due today)
+  const todayIsoPiko = new Date().toISOString().slice(0, 10);
+  const overdueInG = g.tasks.filter((x) => x.status !== 'done' && x.due && String(x.due).slice(0, 10) < todayIsoPiko).length;
+  const dueTodayInG = g.tasks.filter((x) => x.status !== 'done' && x.due && String(x.due).slice(0, 10) === todayIsoPiko).length;
   let pikoMood = 'idle';
-  let pikoState = state.lang === 'id' ? '· memantau' : '· on track';
+  let pikoState = state.lang === 'id' ? '· aman' : '· on track';
   let pikoMsg = state.lang === 'id'
-    ? `${g.tasks.length - done} tugas lagi sebelum deadline. Pelan-pelan aman.`
-    : `${g.tasks.length - done} task${g.tasks.length - done === 1 ? '' : 's'} left before deadline. Keep it rolling.`;
+    ? `${g.tasks.length - done} tugas lagi sebelum H-1 revisi. Santai tapi konsisten!`
+    : `${g.tasks.length - done} task${g.tasks.length - done === 1 ? '' : 's'} left before revision buffer. Steady pace!`;
   if (g.tasks.length > 0 && done === g.tasks.length) {
     pikoMood = 'happy';
     pikoState = state.lang === 'id' ? '· bangga' : '· proud';
-    pikoMsg = state.lang === 'id' ? 'Semua beres! Pact kalian terjaga.' : 'All wrapped! Your team kept the pact.';
+    pikoMsg = state.lang === 'id' ? 'Semua beres! Revisi aman, tim kalian keren!' : 'All wrapped! Team kept the promise.';
+  } else if (overdueInG > 0) {
+    pikoMood = 'worried';
+    pikoState = state.lang === 'id' ? `· ${overdueInG} telat` : `· ${overdueInG} overdue`;
+    pikoMsg = state.lang === 'id'
+      ? `${overdueInG} tugas lewat jadwal. Buka tab Today untuk Auto-reschedule!`
+      : `${overdueInG} task${overdueInG > 1 ? 's' : ''} slipped past due. Tap Reschedule in Today!`;
   } else if (hasStuck) {
     pikoMood = 'worried';
     pikoState = state.lang === 'id' ? '· butuh bantu' : '· needs a hand';
-    pikoMsg = state.lang === 'id' ? 'Ada yang lagi macet. Cek & bantu yuk.' : 'Someone is stuck. Jump in and unblock them.';
+    pikoMsg = state.lang === 'id' ? 'Ada yang lagi macet. Cek & bantu yuk!' : 'Someone is stuck. Jump in and unblock them.';
+  } else if (dueTodayInG > 0) {
+    pikoMood = 'idle';
+    pikoState = state.lang === 'id' ? `· ${dueTodayInG} hari ini` : `· ${dueTodayInG} due today`;
+    pikoMsg = state.lang === 'id'
+      ? `${dueTodayInG} target jatuh tempo hari ini — yuk fokus 25 menit!`
+      : `${dueTodayInG} milestone${dueTodayInG > 1 ? 's' : ''} due today — lock in for 25 min!`;
   }
   document.getElementById('pikoStripSvg').innerHTML = pikoSVG(pikoMood);
   document.getElementById('pikoStateTag').textContent = pikoState;
@@ -1504,6 +1519,7 @@ function renderTasks() {
   const done = state.personalTasks.filter((x) => x.done).length;
   document.getElementById('personalRatio').textContent = `${done}/${state.personalTasks.length}`;
 
+  const todayIsoDash = new Date().toISOString().slice(0, 10);
   const myGroupTasks = [];
   activeGroupsList().forEach((grp) => {
     paceGroupTasks(grp, false);
@@ -1511,21 +1527,48 @@ function renderTasks() {
       if (isMyTaskOwner(tk.ownerId)) myGroupTasks.push({ group: grp, task: tk });
     });
   });
+  // Sort: overdue first -> due today -> upcoming chronologically -> done last
+  myGroupTasks.sort((a, b) => {
+    if ((a.task.status === 'done') !== (b.task.status === 'done')) return a.task.status === 'done' ? 1 : -1;
+    const da = String(a.task.due || '9999-12-31').slice(0, 10);
+    const db = String(b.task.due || '9999-12-31').slice(0, 10);
+    return da.localeCompare(db);
+  });
   const myGroupDone = myGroupTasks.filter((x) => x.task.status === 'done').length;
   const myOpenGroupTasks = myGroupTasks.length - myGroupDone;
+  const overdueTasks = myGroupTasks.filter((x) => x.task.status !== 'done' && x.task.due && String(x.task.due).slice(0, 10) < todayIsoDash);
+  const overdueBanner = document.getElementById('overdueBanner');
+  if (overdueBanner) {
+    overdueBanner.style.display = overdueTasks.length ? 'flex' : 'none';
+    const ot = document.getElementById('overdueTitle');
+    const os = document.getElementById('overdueSub');
+    const ob = document.getElementById('autoRescheduleBtn');
+    if (ot) ot.textContent = state.lang === 'id' ? `${overdueTasks.length} tugas lewat target harian` : `${overdueTasks.length} overdue task${overdueTasks.length > 1 ? 's' : ''}`;
+    if (os) os.textContent = state.lang === 'id' ? 'Bagi ulang otomatis ke hari tersisa sebelum H-1.' : 'Redistribute smoothly before the final revision buffer.';
+    if (ob) ob.textContent = state.lang === 'id' ? 'Jadwal ulang' : 'Reschedule';
+  }
 
   const gtLbl = document.getElementById('myGroupTasksLabel');
-  if (gtLbl) gtLbl.textContent = state.lang === 'id' ? 'Dari grup kamu' : 'From your groups';
+  if (gtLbl) gtLbl.textContent = state.lang === 'id' ? 'Jadwal & tugas grup kamu' : 'Today & upcoming group tasks';
   const gtRatio = document.getElementById('myGroupTasksRatio');
   if (gtRatio) gtRatio.textContent = `${myGroupDone}/${myGroupTasks.length}`;
 
   const gtRows = document.getElementById('myGroupTaskRows');
   if (gtRows) {
     gtRows.innerHTML = myGroupTasks.length
-      ? myGroupTasks.map(({ group, task }) => `
+      ? myGroupTasks.map(({ group, task }) => {
+          const tdStr = String(task.due || '').slice(0, 10);
+          const isOver = task.status !== 'done' && tdStr && tdStr < todayIsoDash;
+          const isToday = task.status !== 'done' && tdStr && tdStr === todayIsoDash;
+          const statusChip = isOver
+            ? `<span class="due-chip is-overdue">${state.lang === 'id' ? 'Telat' : 'Overdue'}</span>`
+            : isToday
+              ? `<span class="due-chip is-today">${state.lang === 'id' ? 'Hari ini' : 'Today'}</span>`
+              : '';
+          return `
           <div class="t-row">
             <div style="flex:1;min-width:0">
-              <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''}</div>
+              <div class="t-title ${task.status === 'done' ? 'done' : ''}">${esc(task.title)} ${task.pts ? `<span class="weight-pill ${task.pts >= 3 ? 'w-heavy' : task.pts === 2 ? 'w-med' : 'w-light'}" style="margin-left:4px">${task.pts}p</span>` : ''} ${statusChip}</div>
               <div class="t-meta">
                 <button class="group-badge-pill" data-jump-group="${group.id}" type="button">${esc(group.name)}</button>
                 ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
@@ -1536,7 +1579,8 @@ function renderTasks() {
               <button class="st-pill ${ST_CLS[task.status]}" data-cycle-my-gtask="${group.id}::${task.id}" type="button">${t(ST_KEY[task.status])}</button>
               <button class="mini-icon-del" data-del-my-gtask="${group.id}::${task.id}" type="button" aria-label="Delete task">×</button>
             </div>
-          </div>`).join('')
+          </div>`;
+        }).join('')
       : `<p class="meta" style="padding:10px 0">${state.lang === 'id' ? 'Belum ada tugas grup yang kebagian ke kamu.' : 'No group tasks assigned to you yet.'}</p>`;
   }
 
@@ -2864,7 +2908,7 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
         text: payloadText,
         pdfBase64: payloadB64,
         pdfName: payloadName,
-        memberCount: g ? Math.max(1, g.memberIds.length) : 3,
+        memberCount: g ? Math.max(1, g.memberIds.length, Number(g.targetSize) || 1) : 3,
         lang: state.lang,
         groupDue: g?.due || '',
         today: new Date().toISOString().slice(0, 10),
@@ -3610,47 +3654,54 @@ document.getElementById('spinGoBtn').addEventListener('click', () => {
   }, 3250);
 });
 
+document.getElementById('autoRescheduleBtn')?.addEventListener('click', () => {
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const startMs = new Date(`${todayIso}T12:00:00`).getTime();
+  let moved = 0;
+  activeGroupsList().forEach((g) => {
+    const overdue = (g.tasks || []).filter((tk) => tk.status !== 'done' && tk.due && String(tk.due).slice(0, 10) < todayIso);
+    if (!overdue.length) return;
+    const rawEndMs = g.due ? new Date(`${String(g.due).slice(0, 10)}T12:00:00`).getTime() : startMs + 7 * 86400000;
+    const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
+    const spread = (idx, count) => {
+      if (count <= 1 || endMs <= startMs) return new Date(endMs).toISOString().slice(0, 10);
+      return new Date(startMs + Math.round(((endMs - startMs) * idx) / (count - 1))).toISOString().slice(0, 10);
+    };
+    overdue.forEach((tk, i) => {
+      const nextDue = spread(i, overdue.length);
+      tk.due = `${nextDue}T18:00`;
+      if (Array.isArray(tk.subtasks)) tk.subtasks.forEach((s) => { if (!s.done) s.due = nextDue; });
+      moved += 1;
+    });
+    if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
+  });
+  if (!moved) return toast(state.lang === 'id' ? 'Semua jadwal masih aman!' : 'Everything is already on track!');
+  save();
+  renderGroups();
+  renderTasks();
+  toast(state.lang === 'id' ? `${moved} tugas berhasil dijadwal ulang sebelum H-1!` : `Rescheduled ${moved} task${moved > 1 ? 's' : ''} before deadline!`);
+});
+
 document.getElementById('newGroupForm').addEventListener('submit', (e) => {
   e.preventDefault();
   const name = document.getElementById('ngName').value.trim();
   const course = document.getElementById('ngCourse').value.trim();
   const due = document.getElementById('ngDue').value;
-  const rawMembers = document.getElementById('ngMembers').value.trim();
-  const ids = [state.userId];
-  if (rawMembers) {
-    rawMembers.split(',').map((s) => s.trim()).filter(Boolean).forEach((nm) => {
-      let existing = state.members.find((m) => m.name.toLowerCase() === nm.toLowerCase());
-      if (!existing) {
-        existing = {
-          id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-          name: nm,
-          handle: `@${nm.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-          following: true,
-          avatar: {
-            skin: SKINS[Math.floor(Math.random() * SKINS.length)],
-            hair: HAIR_STYLES[Math.floor(Math.random() * HAIR_STYLES.length)],
-            hairColor: HAIR_COLORS[Math.floor(Math.random() * 3)],
-            shirt: SHIRTS[Math.floor(Math.random() * SHIRTS.length)],
-            mood: MOODS[Math.floor(Math.random() * MOODS.length)],
-            acc: 'none',
-            bg: BACKDROPS[Math.floor(Math.random() * BACKDROPS.length)],
-          },
-        };
-        state.members.push(existing);
-      }
-      if (!ids.includes(existing.id)) ids.push(existing.id);
-    });
-  }
-  const newG = { id: `g_${Date.now()}`, name, course, due, memberIds: ids, tasks: [] };
+  const targetSize = Math.max(1, Math.min(12, Number(document.getElementById('ngSize')?.value) || 3));
+  const newG = { id: `g_${Date.now()}`, name, course, due, targetSize, memberIds: [state.userId], tasks: [] };
   state.groups.push(newG);
   state.activeGroupId = newG.id;
   if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(newG);
   e.target.reset();
+  const szEl = document.getElementById('ngSize');
+  if (szEl) szEl.value = '3';
   closeSheet('newGroupSheet');
   save();
   renderAll();
   switchTab('groups');
   toast(t('groupCreated'));
+  // Open Invite sheet immediately so user gets live link, WhatsApp share & Followers list!
+  setTimeout(() => document.getElementById('openInviteBtn')?.click(), 260);
 });
 
 document.addEventListener('submit', (e) => {

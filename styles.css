@@ -4108,3 +4108,60 @@ button:active {
   cursor: pointer;
   flex-shrink: 0;
 }
+
+/* Overdue Auto-Reschedule Banner & Due Date Status Chips */
+.overdue-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 10px 0 4px;
+  border-radius: 16px;
+  background: rgba(229, 77, 46, 0.12);
+  border: 1px solid rgba(229, 77, 46, 0.35);
+}
+
+.overdue-title {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #e54d2e;
+}
+
+.due-chip {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.due-chip.is-overdue {
+  background: rgba(229, 77, 46, 0.16);
+  color: #e54d2e;
+}
+
+.due-chip.is-today {
+  background: rgba(245, 176, 65, 0.18);
+  color: #d98a12;
+}
+
+.team-size-hint {
+  margin-top: -2px;
+  line-height: 1.35;
+}
+
+/* Polished Desktop App Shell */
+@media (min-width: 768px) {
+  body {
+    background: radial-gradient(circle at 50% 0%, rgba(229, 77, 46, 0.08), transparent 45%), var(--subtle);
+  }
+  .app {
+    max-width: 480px;
+    margin: 24px auto;
+    min-height: calc(100dvh - 48px);
+    border-radius: 28px;
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.14), 0 0 0 1px var(--line);
+    overflow-x: hidden;
+  }
+}

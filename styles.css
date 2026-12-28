@@ -4171,3 +4171,41 @@ button:active {
 .acct-row > div {
   text-align: left;
 }
+
+/* First-Time Contextual Section Coach Tip Card */
+.coach-tip-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  margin: 0 0 14px;
+  border-radius: 16px;
+  background: var(--subtle);
+  border: 1px solid var(--line);
+  animation: riseIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.coach-tip-text {
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--ink);
+  flex: 1;
+}
+
+.coach-tip-btn {
+  border: 0;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#profileHandleTop {
+  cursor: pointer;
+}

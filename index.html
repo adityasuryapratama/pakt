@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=38" />
+  <link rel="stylesheet" href="styles.css?v=39" />
   <style>
     /* Critical inline safety + silky-smooth BeReal x IG motion for Post Viewer */
     .pd-fullscreen-overlay{position:fixed;inset:0;padding:0!important;margin:0;z-index:200;background:#080808!important;display:none;align-items:stretch!important;justify-content:center;overflow:hidden}
@@ -698,6 +698,10 @@
             <span data-i18n="replayIntro">Replay intro</span>
             <span class="meta">›</span>
           </button>
+          <button class="acct-row" id="replayTipsBtn" type="button">
+            <span id="replayTipsLabel">Replay tutorials</span>
+            <span class="meta">›</span>
+          </button>
           <button class="acct-row" id="signOutBtn" type="button">
             <span data-i18n="signOutBtn">Sign out</span>
             <span class="meta">›</span>
@@ -842,6 +846,13 @@
           <button class="x-btn" data-close="searchUsersSheet" type="button" aria-label="Close">✕</button>
         </div>
         <div id="userSearchStatus" class="meta" style="display:none;padding:2px 4px"></div>
+        <button class="acct-row" id="findContactsBtn" type="button" style="margin:6px 0;border-radius:14px;background:var(--subtle);padding:10px 12px">
+          <div style="text-align:left">
+            <div style="font-weight:700;font-size:.86rem" id="findContactsTitle">Find friends from contacts</div>
+            <div class="meta" id="findContactsSub">Or share your unique @handle</div>
+          </div>
+          <span class="meta">›</span>
+        </button>
         <div id="userSearchResults"></div>
       </div>
     </div>
@@ -1136,7 +1147,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=58"></script>
+  <script src="app.js?v=59"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

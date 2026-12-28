@@ -1175,10 +1175,56 @@ function memberStatusInGroup(group, memberId) {
   return 'doing';
 }
 
+/* First-Time Contextual Section Tutorials (shown ONCE per tab!) */
+const TIPS_STORAGE_KEY = 'showd_tips_seen_v1';
+const SECTION_TIPS = {
+  feed: {
+    en: 'Daily proof from friends you follow. Tap + in the middle to snap a 1:1 Dual Cam update!',
+    id: 'Bukti progres harian dari teman yang kamu follow. Ketuk + di tengah buat foto Dual Cam 1:1!',
+  },
+  groups: {
+    en: 'Create a group, share the live invite link, then tap Auto-split so AI plans chapters & dates.',
+    id: 'Buat grup, bagikan link invite, lalu ketuk Auto-split biar AI bagi bab & jadwal anti-deadliner.',
+  },
+  tasks: {
+    en: 'Your group & personal milestones live here — overdue tasks get a 1-tap Reschedule button.',
+    id: 'Semua target grup & pribadi ngumpul di sini — tugas yang telat punya tombol Jadwal ulang 1-tap.',
+  },
+  you: {
+    en: 'Tap your @handle to copy your unique ID. Tap any post to see viewers, replies & glass Story share!',
+    id: 'Ketuk @handle buat salin ID unikmu. Ketuk postingan buat lihat penonton, balas komen & share Story!',
+  },
+};
+
+function getSeenTips() {
+  try { return JSON.parse(localStorage.getItem(TIPS_STORAGE_KEY) || '{}') || {}; } catch { return {}; }
+}
+
+function renderSectionTip(tab) {
+  const view = document.getElementById(`view-${tab}`);
+  const cfg = SECTION_TIPS[tab];
+  if (!view || !cfg) return;
+  const old = view.querySelector('.coach-tip-card');
+  if (old) old.remove();
+  const seen = getSeenTips();
+  if (seen[tab]) return;
+  const card = document.createElement('div');
+  card.className = 'coach-tip-card';
+  card.innerHTML = `<span class="coach-tip-text">${esc(state.lang === 'id' ? cfg.id : cfg.en)}</span><button class="coach-tip-btn" type="button">${state.lang === 'id' ? 'Paham' : 'Got it'}</button>`;
+  card.querySelector('.coach-tip-btn')?.addEventListener('click', () => {
+    const next = getSeenTips();
+    next[tab] = true;
+    try { localStorage.setItem(TIPS_STORAGE_KEY, JSON.stringify(next)); } catch {}
+    card.remove();
+  });
+  view.insertBefore(card, view.firstChild);
+}
+
 const TAB_ORDER = { feed: 0, groups: 1, tasks: 2, you: 3 };
 function switchTab(tab) {
   const prevTab = state.activeTab;
   if (prevTab === tab) {
+    renderSectionTip(tab);
     window.scrollTo({ top: 0, behavior: 'smooth' });
     return;
   }
@@ -1191,12 +1237,12 @@ function switchTab(tab) {
     const isTarget = v.id === `view-${tab}`;
     v.classList.toggle('active', isTarget);
     if (isTarget) {
-      // Reflow once so repeated directional slides always animate cleanly
       void v.offsetWidth;
       v.classList.add(dirCls);
     }
   });
   document.querySelectorAll('.tab-btn[data-tab]').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+  renderSectionTip(tab);
   window.scrollTo({ top: 0 });
   save();
 }
@@ -3432,18 +3478,24 @@ document.getElementById('deletePostBtn')?.addEventListener('click', () => {
   toast(t('postDeleted'));
 });
 
-/* Search Users & Connect (local + live Firestore users!) */
+/* Instagram-style Private Search (ZERO strangers shown before typing!) */
 async function renderUserSearchResults(query = '') {
-  const q = query.trim().toLowerCase();
+  const q = query.trim().toLowerCase().replace(/^@/, '');
   const box = document.getElementById('userSearchResults');
   const statusEl = document.getElementById('userSearchStatus');
   if (!box) return;
 
-  // Merge Firestore public profiles into state.members if connected
+  if (q.length < 2) {
+    if (statusEl) statusEl.style.display = 'none';
+    box.innerHTML = `<p class="meta" style="padding:18px 8px;text-align:center">${state.lang === 'id' ? 'Ketik minimal 2 huruf nama atau @handle unik temanmu untuk mencari.' : 'Type at least 2 characters of a name or unique @handle to find friends.'}</p>`;
+    return;
+  }
+
+  // Merge Firestore public profiles into state.members only when searching
   if (window.paktFirebase?.db) {
-    if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = 'Searching…'; }
+    if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = state.lang === 'id' ? 'Mencari…' : 'Searching…'; }
     try {
-      const snap = await window.paktFirebase.db.collection('users').limit(40).get();
+      const snap = await window.paktFirebase.db.collection('users').limit(60).get();
       snap.forEach((doc) => {
         const d = doc.data();
         const name = d.displayName || d.state?.members?.[0]?.name || '';
@@ -3466,8 +3518,9 @@ async function renderUserSearchResults(query = '') {
 
   const list = state.members.filter((m) => {
     if (m.id === state.userId) return false;
-    if (!q) return true;
-    return (m.name || '').toLowerCase().includes(q) || (m.handle || '').toLowerCase().includes(q);
+    const nm = (m.name || '').toLowerCase();
+    const hd = (m.handle || '').toLowerCase().replace(/^@/, '');
+    return nm.includes(q) || hd.includes(q);
   });
 
   box.innerHTML = list.length
@@ -3483,8 +3536,47 @@ async function renderUserSearchResults(query = '') {
           <button class="follow-btn ${m.following || m.requested ? 'on' : ''}" data-follow="${m.id}" type="button">${m.following ? t('followingBtn') : m.requested ? (state.lang === 'id' ? 'Diminta' : 'Requested') : t('follow')}</button>
         </div>`)
         .join('')
-    : `<p class="meta" style="padding:12px 4px">${t('noUsersFound')}</p>`;
+    : `<p class="meta" style="padding:12px 4px;text-align:center">${t('noUsersFound')}</p>`;
 }
+
+document.getElementById('profileHandleTop')?.addEventListener('click', async () => {
+  const h = getMe().handle || '@showd';
+  try { await navigator.clipboard.writeText(h); } catch {}
+  toast(state.lang === 'id' ? `ID unik ${h} disalin!` : `Copied unique ID ${h}!`);
+});
+
+document.getElementById('replayTipsBtn')?.addEventListener('click', () => {
+  try { localStorage.removeItem(TIPS_STORAGE_KEY); } catch {}
+  closeSheet('settingsHubSheet');
+  renderSectionTip(state.activeTab || 'feed');
+  toast(state.lang === 'id' ? 'Tutorial diaktifkan lagi!' : 'Tutorials reset — check each tab!');
+});
+
+document.getElementById('findContactsBtn')?.addEventListener('click', async () => {
+  const me = getMe();
+  // Contact Picker API (works on Chrome Android; Safari iOS blocks silent contact access for privacy)
+  if ('contacts' in navigator && 'select' in navigator.contacts) {
+    try {
+      const picked = await navigator.contacts.select(['name', 'email'], { multiple: true });
+      const terms = picked.flatMap((c) => [...(c.name || []), ...(c.email || [])]).filter(Boolean);
+      if (terms.length) {
+        const first = String(terms[0]).split('@')[0];
+        const inp = document.getElementById('userSearchInput');
+        if (inp) inp.value = first;
+        renderUserSearchResults(first);
+        return;
+      }
+    } catch {}
+  }
+  const msg = state.lang === 'id'
+    ? `Add aku di showd.! ID unikku: ${me.handle || '@showd'}\nhttps://showdapp.vercel.app/`
+    : `Add me on showd.! My unique ID: ${me.handle || '@showd'}\nhttps://showdapp.vercel.app/`;
+  if (navigator.share) {
+    try { await navigator.share({ title: 'showd.', text: msg }); return; } catch {}
+  }
+  try { await navigator.clipboard.writeText(msg); } catch {}
+  toast(state.lang === 'id' ? 'Link & @handle disalin — kirim ke teman!' : 'ID & link copied — share with friends!');
+});
 
 document.getElementById('openSearchUsersBtn')?.addEventListener('click', () => {
   document.getElementById('searchUsersSheet').classList.add('open');

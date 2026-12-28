@@ -80,9 +80,11 @@ function stopSongPreview() {
 function playSongPreview(postId) {
   if (playingPostId === postId) {
     stopSongPreview();
+  if (typeof window.stopSongPreviewReal === 'function') window.stopSongPreviewReal();
     return;
   }
   stopSongPreview();
+  if (typeof window.stopSongPreviewReal === 'function') window.stopSongPreviewReal();
   playingPostId = postId;
   const btn = document.querySelector(`[data-toggle-audio="${postId}"]`);
   if (btn) {
@@ -1911,7 +1913,7 @@ function renderYou() {
   const pGcMeta = document.getElementById('permGcalMeta');
   if (pGcMeta) pGcMeta.textContent = gcConnected ? (state.lang === 'id' ? 'Terhubung ✓' : 'Connected ✓') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
   const spMeta = document.getElementById('spotifyStatusMeta');
-  if (spMeta) spMeta.textContent = state.spotifyConnected ? t('spotifyConnected') : t('spotifyConnect');
+  if (spMeta) spMeta.textContent = state.lang === 'id' ? 'Siap · Preview gratis' : 'Ready · Free preview';
 
   // Profile Tabs (Updates / Reposts / Private)
   document.querySelectorAll('[data-profile-tab]').forEach((b) => {
@@ -2012,7 +2014,8 @@ function renderPostDetailBody(post) {
   if (pillsEl) {
     const pills = [];
     if (post.song?.title) {
-      const art = post.song.artwork ? `<img src="${post.song.artwork}" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover" />` : '';
+      const artSrc = post.song.artwork || post.song.art || '';
+      const art = artSrc ? `<img src="${esc(artSrc)}" alt="" style="width:16px;height:16px;border-radius:4px;object-fit:cover" />` : '';
       pills.push(`<span class="pd-dark-pill">${art}${esc(post.song.artist ? `${post.song.artist} - ${post.song.title}` : post.song.title)} <span style="width:10px;height:10px;border-radius:50%;background:#1DB954;display:inline-block"></span></span>`);
     }
     if (post.taskTitle) {
@@ -2352,6 +2355,8 @@ function openPostSheet(preselect = '') {
   document.getElementById('postSongSelect').innerHTML = `<option value="">— No track —</option>` +
     CURATED_SONGS.map((s) => `<option value="${s.id}">${esc(s.title)} — ${esc(s.artist)}</option>`).join('');
   document.getElementById('postSpotifyUrl').value = '';
+  if (typeof window.__clearSelectedMusic === 'function') window.__clearSelectedMusic();
+  else window.__selectedMusicTrack = null;
   const friends = state.members.filter((m) => m.id !== state.userId);
   const tagWrap = document.getElementById('postTagWrap');
   if (tagWrap) tagWrap.style.display = friends.length ? 'block' : 'none';
@@ -2646,7 +2651,7 @@ document.addEventListener('click', (e) => {
   }
 
   const aud = e.target.closest('[data-toggle-audio]');
-  if (aud) return playSongPreview(aud.dataset.toggleAudio);
+  if (aud) return (window.playSongPreview || playSongPreview)(aud.dataset.toggleAudio);
 
   const pm = e.target.closest('[data-profile-month]');
   if (pm) {
@@ -4320,7 +4325,9 @@ document.getElementById('postForm').addEventListener('submit', (e) => {
   const songId = document.getElementById('postSongSelect').value;
   const customSpotify = document.getElementById('postSpotifyUrl').value.trim();
   let songObj = null;
-  if (customSpotify) {
+  if (window.__selectedMusicTrack && window.__selectedMusicTrack.title) {
+    songObj = { ...window.__selectedMusicTrack };
+  } else if (customSpotify) {
     songObj = { title: 'Spotify Track', artist: 'Open in Spotify', url: customSpotify };
   } else if (songId) {
     songObj = CURATED_SONGS.find((s) => s.id === songId) || null;
@@ -4670,11 +4677,13 @@ document.getElementById('obRandomizeBtn').addEventListener('click', () => {
   save();
   renderOnboarding();
 });
-document.getElementById('connectSpotifyBtn').addEventListener('click', () => {
-  state.spotifyConnected = !state.spotifyConnected;
-  save();
-  renderYou();
-  toast(state.spotifyConnected ? 'Spotify connected' : 'Spotify disconnected');
+document.getElementById('connectSpotifyBtn')?.addEventListener('click', () => {
+  closeSheet('settingsHubSheet');
+  document.getElementById('openMusicSheetBtn')?.click();
+  if (!document.getElementById('musicSheet')?.classList.contains('open')) {
+    document.getElementById('musicSheet')?.classList.add('open');
+  }
+  toast(state.lang === 'id' ? 'Pencarian lagu siap dipakai tanpa login!' : 'Music search is ready — no login needed!');
 });
 
 /* Subtle interactive 3D parallax tilt on avatar cards */
@@ -4729,6 +4738,7 @@ document.getElementById('passwordForm').addEventListener('submit', (e) => {
 });
 document.getElementById('signOutBtn').addEventListener('click', () => {
   stopSongPreview();
+  if (typeof window.stopSongPreviewReal === 'function') window.stopSongPreviewReal();
   stopCam();
   stopSelfieCam();
   closeSheet('settingsHubSheet');

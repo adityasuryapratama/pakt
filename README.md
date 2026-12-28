@@ -4,7 +4,8 @@
 
 A mobile-first student web app (PWA) for group projects, fair task splitting, quick proof check-ins, and keeping daily streaks with friends — hosted for **free** on GitHub Pages.
 
-**Live demo:** https://adityasuryapratama.github.io/pakt/
+**Live app:** https://showdapp.vercel.app/  
+**Mirror:** https://adityasuryapratama.github.io/pakt/
 
 ## Highlights
 - **Playful First Experience** — Animated **Piko** Shiba mascot splash intro, staggered auth reveal, and directional onboarding

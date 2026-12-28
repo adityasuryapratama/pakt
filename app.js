@@ -2722,24 +2722,6 @@ document.getElementById('openPlanBtn').addEventListener('click', () => {
   document.getElementById('planSheet').classList.add('open');
 });
 
-document.getElementById('fillSampleBriefBtn')?.addEventListener('click', () => {
-  document.getElementById('briefTextInput').value = state.lang === 'id'
-    ? `Bab 1 Pendahuluan & rumusan masalah
-Bab 2 Riset lapangan & wawancara 5 mahasiswa
-Bab 3 Analisis data dan insight utama
-Bab 4 Perancangan prototype aplikasi
-Buat slide deck presentasi
-Tulis naskah demo 3 menit
-Cek format PDF & submit akhir`
-    : `Chapter 1 Problem framing & background
-Chapter 2 User interviews (5 students)
-Chapter 3 Research synthesis & key insights
-Chapter 4 Interactive prototype build
-Design final presentation slide deck
-Write 3-minute demo script
-Proofread PDF & final submission`;
-});
-
 function setBriefMode(mode) {
   briefInputMode = mode === 'file' ? 'file' : 'text';
   document.getElementById('briefTabText')?.classList.toggle('active', briefInputMode === 'text');
@@ -3538,31 +3520,6 @@ document.getElementById('copyInviteBtn').addEventListener('click', async () => {
   toast(t('copiedToast'));
 });
 
-document.getElementById('addMemberQuickForm')?.addEventListener('submit', (e) => {
-  e.preventDefault();
-  const inp = document.getElementById('quickMemberInput');
-  const nm = inp.value.trim();
-  if (!nm) return;
-  const g = getGroup();
-  let existing = state.members.find((m) => m.name.toLowerCase() === nm.toLowerCase());
-  if (!existing) {
-    existing = {
-      id: `u_${Date.now()}`,
-      name: nm,
-      handle: `@${nm.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-      following: true,
-      avatar: { style: 'adventurer', seed: nm, bg: BACKDROPS[Math.floor(Math.random() * BACKDROPS.length)] },
-    };
-    state.members.push(existing);
-  }
-  if (!g.memberIds.includes(existing.id)) g.memberIds.push(existing.id);
-  inp.value = '';
-  save();
-  renderGroups();
-  renderFeed();
-  toast(t('memberAdded'));
-});
-
 document.getElementById('exportGroupIcsBtn')?.addEventListener('click', () => {
   const g = getGroup();
   exportIcs(`${g.name} due`, `${g.due}T17:00`, g.course);
@@ -4110,12 +4067,6 @@ document.getElementById('authEmailForm').addEventListener('submit', (e) => {
   if (id) state.accountEmail = id;
   startOnboarding();
 });
-document.getElementById('skipAuthBtn')?.addEventListener('click', () => {
-  state.signedIn = true;
-  state.onboarded = true;
-  save();
-  syncScreens();
-});
 document.getElementById('obLangBtn').addEventListener('click', () => {
   state.lang = state.lang === 'en' ? 'id' : 'en';
   save();
@@ -4380,13 +4331,11 @@ document.querySelectorAll('.avatar-studio-card').forEach((card) => {
 document.getElementById('openCharSheetBtn').addEventListener('click', () => {
   renderYou();
   document.getElementById('charSheet').classList.add('open');
-  requestAnimationFrame(() => window.Character3D?.resizeAll());
 });
 document.getElementById('hubEditCharBtn').addEventListener('click', () => {
   closeSheet('settingsHubSheet');
   renderYou();
   document.getElementById('charSheet').classList.add('open');
-  requestAnimationFrame(() => window.Character3D?.resizeAll());
 });
 document.getElementById('charBioInput').addEventListener('input', (e) => {
   state.bio = e.target.value;

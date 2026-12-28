@@ -1,29 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
-  <rect width="192" height="192" rx="44" fill="#FFF7EC"/>
-  <defs>
-    <radialGradient id="fur" cx="45%" cy="32%" r="72%">
-      <stop offset="0%" stop-color="#FF9B6B"/>
-      <stop offset="55%" stop-color="#E86A3C"/>
-      <stop offset="100%" stop-color="#C44721"/>
-    </radialGradient>
-  </defs>
-  <ellipse cx="96" cy="170" rx="42" ry="8" fill="rgba(0,0,0,0.08)"/>
-  <path d="M40 86 L44 28 L86 60 Z" fill="url(#fur)"/>
-  <path d="M50 76 L52 42 L76 62 Z" fill="#FFE0D1"/>
-  <path d="M152 86 L148 28 L106 60 Z" fill="url(#fur)"/>
-  <path d="M142 76 L140 42 L116 62 Z" fill="#FFE0D1"/>
-  <ellipse cx="96" cy="144" rx="38" ry="24" fill="url(#fur)"/>
-  <ellipse cx="96" cy="148" rx="22" ry="16" fill="#FFF7EC"/>
-  <ellipse cx="96" cy="98" rx="56" ry="49" fill="url(#fur)"/>
-  <path d="M44 109 Q66 94 96 107 Q126 94 148 109 Q140 140 96 140 Q52 140 44 109 Z" fill="#FFF7EC"/>
-  <ellipse cx="75" cy="80" rx="6.5" ry="3.8" fill="#FFF7EC" opacity="0.9"/>
-  <ellipse cx="117" cy="80" rx="6.5" ry="3.8" fill="#FFF7EC" opacity="0.9"/>
-  <ellipse cx="58" cy="112" rx="9" ry="5" fill="#FF8C8C" opacity="0.45"/>
-  <ellipse cx="134" cy="112" rx="9" ry="5" fill="#FF8C8C" opacity="0.45"/>
-  <ellipse cx="73" cy="99" rx="8.2" ry="9" fill="#1F1916"/>
-  <circle cx="76" cy="95.5" r="3" fill="#fff"/>
-  <ellipse cx="119" cy="99" rx="8.2" ry="9" fill="#1F1916"/>
-  <circle cx="122" cy="95.5" r="3" fill="#fff"/>
-  <ellipse cx="96" cy="109" rx="6" ry="4.2" fill="#1F1916"/>
-  <path d="M88 117 Q96 124 104 117" fill="none" stroke="#1F1916" stroke-width="4" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#0D0D0F"/>
+  <rect x="128" y="128" width="256" height="256" rx="64" fill="none" stroke="#FAFAFA" stroke-width="28"/>
+  <path d="M192 128 H256 V384 H192 A64 64 0 0 1 128 320 V192 A64 64 0 0 1 192 128 Z" fill="#FAFAFA"/>
+  <circle cx="320" cy="256" r="24" fill="#E54D2E"/>
 </svg>

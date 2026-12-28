@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=37" />
+  <link rel="stylesheet" href="styles.css?v=38" />
   <style>
     /* Critical inline safety + silky-smooth BeReal x IG motion for Post Viewer */
     .pd-fullscreen-overlay{position:fixed;inset:0;padding:0!important;margin:0;z-index:200;background:#080808!important;display:none;align-items:stretch!important;justify-content:center;overflow:hidden}
@@ -119,19 +119,14 @@
             <svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.5 12.3c0-.8-.1-1.6-.2-2.4H12v4.6h6.5a5.5 5.5 0 0 1-2.4 3.6v3h3.9c2.3-2.1 3.5-5.2 3.5-8.8z"/><path fill="#34A853" d="M12 24c3.2 0 6-1.1 8-2.9l-3.9-3c-1.1.7-2.5 1.2-4.1 1.2-3.2 0-5.9-2.1-6.8-5h-4v3.1A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.2 14.3a7.2 7.2 0 0 1 0-4.6V6.6h-4a12 12 0 0 0 0 10.8l4-3.1z"/><path fill="#EA4335" d="M12 4.8c1.8 0 3.3.6 4.6 1.8l3.4-3.4A12 12 0 0 0 1.2 6.6l4 3.1c.9-2.9 3.6-5 6.8-5z"/></svg>
             <span data-i18n="continueGoogle">Continue with Google</span>
           </button>
-
-          <button class="auth-provider" id="loginPhoneBtn" type="button">
-            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2.5"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
-            <span data-i18n="continuePhone">Continue with phone</span>
-          </button>
         </div>
 
         <div class="or-line"><span data-i18n="orLabel">or</span></div>
 
         <form class="auth-form" id="authEmailForm">
-          <input class="input-box" id="authIdentifier" type="text" data-i18n-placeholder="emailOrPhonePh" placeholder="Email or phone number" required />
-          <input class="input-box" id="authPassword" type="password" data-i18n-placeholder="passwordPh" placeholder="Password" />
-          <button class="primary-full" type="submit" data-i18n="continueEmail">Continue</button>
+          <input class="input-box" id="authIdentifier" type="email" placeholder="Email address" required autocomplete="email" />
+          <input class="input-box" id="authPassword" type="password" data-i18n-placeholder="passwordPh" placeholder="Password (min. 6 chars)" minlength="6" required autocomplete="current-password" />
+          <button class="primary-full" type="submit" data-i18n="continueEmail">Continue with Email</button>
         </form>
       </div>
     </section>
@@ -1052,14 +1047,14 @@
         <p class="meta" id="permSheetSub">Allow access now so check-ins and deadlines work automatically. You can always change these in Settings.</p>
         <div class="account-list" style="margin-top:8px">
           <button class="acct-row" id="permCamBtn" type="button">
-            <div>
+            <div style="text-align:left">
               <div style="font-weight:700">Camera</div>
               <div class="meta">Dual Cam &amp; proof check-ins</div>
             </div>
             <span class="meta" id="permCamMeta">Allow ›</span>
           </button>
           <button class="acct-row" id="permGcalBtn" type="button">
-            <div>
+            <div style="text-align:left">
               <div style="font-weight:700">Google Calendar</div>
               <div class="meta">Auto-sync project deadlines</div>
             </div>
@@ -1141,7 +1136,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=57"></script>
+  <script src="app.js?v=58"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

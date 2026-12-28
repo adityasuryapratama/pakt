@@ -4119,20 +4119,13 @@ document.getElementById('resetBtn').addEventListener('click', () => {
   toast(t('resetToast'));
 });
 
-/* Auth, Onboarding & Account Settings Events */
-document.getElementById('loginGoogleBtn').addEventListener('click', () => {
-  state.accountEmail = 'raka@gmail.com';
-  startOnboarding();
+/* Auth, Onboarding & Account Settings Events (handled securely by firebase-app.js!) */
+document.getElementById('loginGoogleBtn')?.addEventListener('click', () => {
+  if (!window.paktFirebase?.auth) toast(state.lang === 'id' ? 'Menghubungkan ke Firebase…' : 'Connecting to Firebase…');
 });
-document.getElementById('loginPhoneBtn').addEventListener('click', () => {
-  state.accountEmail = '+62 812 •••• 4821';
-  startOnboarding();
-});
-document.getElementById('authEmailForm').addEventListener('submit', (e) => {
+document.getElementById('authEmailForm')?.addEventListener('submit', (e) => {
   e.preventDefault();
-  const id = document.getElementById('authIdentifier').value.trim();
-  if (id) state.accountEmail = id;
-  startOnboarding();
+  if (!window.paktFirebase?.auth) toast(state.lang === 'id' ? 'Menghubungkan ke Firebase…' : 'Connecting to Firebase…');
 });
 document.getElementById('obLangBtn').addEventListener('click', () => {
   state.lang = state.lang === 'en' ? 'id' : 'en';

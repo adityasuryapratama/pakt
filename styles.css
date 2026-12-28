@@ -4165,3 +4165,9 @@ button:active {
     overflow-x: hidden;
   }
 }
+
+/* Keep multi-line button rows strictly left-aligned (fixes Camera / Google Calendar in Quick setup!) */
+.acct-row,
+.acct-row > div {
+  text-align: left;
+}

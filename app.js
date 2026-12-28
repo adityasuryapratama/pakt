@@ -1372,6 +1372,37 @@ function renderHeader() {
   document.getElementById('notifDot').style.display = state.notifications.length ? 'block' : 'none';
 }
 
+function getPostMs(post) {
+  if (!post) return 0;
+  if (typeof post.createdAtMs === 'number' && post.createdAtMs > 0) return post.createdAtMs;
+  const m = String(post.id || '').match(/^p_(\d{10,})$/);
+  return m ? Number(m[1]) : 0;
+}
+
+function formatPostTime(post) {
+  const ms = getPostMs(post);
+  if (!ms) return post?.timeLabel || post?.month || '';
+  const d = new Date(ms);
+  if (Number.isNaN(d.getTime())) return post?.timeLabel || '';
+  const timeStr = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  const now = new Date();
+  const isSameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  if (isSameDay(d, now)) return timeStr;
+  const yest = new Date(now);
+  yest.setDate(now.getDate() - 1);
+  if (isSameDay(d, yest)) return `${state.lang === 'id' ? 'Kemarin' : 'Yesterday'} · ${timeStr}`;
+  const dayStr = d.toLocaleDateString(state.lang === 'id' ? 'id-ID' : 'en-GB', { day: '2-digit', month: 'short' });
+  return `${dayStr} · ${timeStr}`;
+}
+
+function formatShareDateTime(post) {
+  const ms = getPostMs(post) || Date.now();
+  const d = new Date(ms);
+  const datePart = d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
+  const timePart = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${datePart} · ${timePart}`;
+}
+
 function renderFeed() {
   // Story strip: ONLY you + people you actually follow (orange = unseen, muted gray = seen!)
   const seenMap = state.seenStories || {};
@@ -1488,7 +1519,7 @@ function renderFeed() {
                   <div class="av-sm">${avatarWithWorkload(a)}</div>
                   <div>
                     <div class="entry-name">${esc(a.name)}<span class="entry-vibe">${esc(moodText)}</span>${visBadge}</div>
-                    <div class="entry-meta">${grp ? esc(grp.course) + ' · ' : ''}${esc(p.timeLabel)}</div>
+                    <div class="entry-meta">${grp ? esc(grp.course) + ' · ' : ''}${esc(formatPostTime(p))}</div>
                   </div>
                 </div>
                 ${a.id !== state.userId ? `<button class="follow-btn ${a.following ? 'on' : ''}" data-follow="${a.id}" type="button">${a.following ? t('followingBtn') : t('follow')}</button>` : `<button class="post-more-btn" data-edit-post="${p.id}" type="button" aria-label="Edit or delete post">⋯</button>`}
@@ -1998,7 +2029,7 @@ function renderPostDetailBody(post) {
   const nmEl = document.getElementById('pdAuthorName');
   if (nmEl) nmEl.textContent = author.handle || author.name || 'You';
   const tmEl = document.getElementById('pdAuthorTime');
-  if (tmEl) tmEl.textContent = post.timeLabel || post.month || 'Now';
+  if (tmEl) tmEl.textContent = formatPostTime(post);
 
   const moreBtn = document.getElementById('pdMoreBtn');
   if (moreBtn) moreBtn.style.display = isMine ? '' : 'none';
@@ -3342,7 +3373,7 @@ function renderStoryFrame() {
   ).join('');
   document.getElementById('svAvatar').innerHTML = avatarWithWorkload(m);
   document.getElementById('svName').textContent = m.name || 'You';
-  document.getElementById('svTime').textContent = s.timeLabel || 'Now';
+  document.getElementById('svTime').textContent = formatPostTime(s);
   document.getElementById('svBody').innerHTML = s.imageData
     ? `<img src="${s.imageData}" alt="" /><div class="sv-caption-bar">${esc(s.caption)}</div>`
     : `<div class="eyebrow" style="color:rgba(255,255,255,0.65);margin-bottom:8px">${esc(s.taskTitle)}</div><div style="font-size:1.2rem;font-weight:700;line-height:1.35">${esc(s.caption)}</div>`;
@@ -3467,7 +3498,7 @@ async function sharePostAsBeRealCard(post) {
   ctx.fillStyle = '#E54D2E';
   ctx.fillText('.', innerX + paktW, headY);
 
-  const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short' }).toUpperCase();
+  const dateStr = formatShareDateTime(post);
   const handleTxt = `${author.handle || '@showd'}  ·  ${dateStr}`;
   ctx.font = '600 24px Inter, sans-serif';
   const hpW = ctx.measureText(handleTxt).width + 44;
@@ -4331,17 +4362,21 @@ document.getElementById('postForm').addEventListener('submit', (e) => {
   } else if (songId) {
     songObj = CURATED_SONGS.find((s) => s.id === songId) || null;
   }
-  const nowMonth = new Date().toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const nowMs = Date.now();
+  const nowDate = new Date(nowMs);
+  const nowMonth = nowDate.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
+  const nowClock = nowDate.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false });
 
   const newPost = {
-    id: `p_${Date.now()}`,
+    id: `p_${nowMs}`,
     authorId: state.userId,
     groupId: groupKey === 'p' ? null : groupKey,
     taskTitle,
     caption,
     imageData: capturedImg,
     link,
-    timeLabel: state.lang === 'id' ? 'Baru saja' : 'Now',
+    createdAtMs: nowMs,
+    timeLabel: nowClock,
     month: nowMonth,
     visibility: selectedPostPrivacy,
     song: songObj,

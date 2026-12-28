@@ -200,7 +200,8 @@
                 caption: d.caption || '',
                 imageData: d.imageData || null,
                 link: d.link || '',
-                timeLabel: d.timeLabel || 'Now',
+                createdAtMs: d.createdAtMs || (d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : null),
+                timeLabel: d.timeLabel || '',
                 month: d.month || 'Dec 2026',
                 visibility: d.visibility || 'public',
                 song: d.song || null,
@@ -309,7 +310,7 @@
     if (!db || !targetUid || targetUid === 'u_me') return;
     db.collection('users').doc(targetUid).collection('notifications').add({
       ...payload,
-      timeLabel: 'Now',
+      timeLabel: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }),
       resolved: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     }).catch(() => {});
@@ -371,7 +372,8 @@
       caption: post.caption || '',
       imageData: cloudImg,
       link: post.link || '',
-      timeLabel: 'Now',
+      createdAtMs: post.createdAtMs || Date.now(),
+      timeLabel: post.timeLabel || new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }),
       month: post.month || 'Dec 2026',
       visibility: post.visibility || 'public',
       song: post.song || null,

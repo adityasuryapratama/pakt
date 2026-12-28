@@ -609,10 +609,12 @@ textarea {
 .add-personal {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-  margin-bottom: 6px;
+  gap: 10px;
+  padding: 12px;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--subtle);
 }
 
 .add-personal-bottom {
@@ -620,6 +622,16 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+.add-personal .input-plain {
+  padding: 4px 2px;
+  border-bottom: 1px solid var(--line);
+}
+
+.add-personal .date-plain {
+  flex: 1;
+  min-width: 0;
 }
 
 .input-plain {
@@ -1365,12 +1377,22 @@ textarea {
   inset: 0;
   z-index: 90;
   background: var(--bg);
-  max-width: 440px;
+  width: 100%;
+  max-width: 100%;
   margin: 0 auto;
   display: none;
   flex-direction: column;
-  padding: 28px 24px calc(28px + env(safe-area-inset-bottom));
+  padding: 28px 24px calc(32px + env(safe-area-inset-bottom));
   overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.auth-screen > *,
+.onboard-screen > * {
+  width: 100%;
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
 }
 
 .auth-screen.open,
@@ -2802,19 +2824,20 @@ button:active {
 .group-banner-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
 }
 
 .group-banner-actions .ghost-btn {
-  flex: 1;
-  min-width: 84px;
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 7px 12px;
   text-align: center;
   justify-content: center;
 }
 
 /* Ensure bottom nav never overlaps last feed/task item */
 .main {
-  padding-bottom: 112px;
+  padding-bottom: 132px;
 }
 
 /* Ensure HTML hidden attribute always wins over display:flex/grid (fixes iOS cam-frame bug!) */
@@ -3660,7 +3683,12 @@ button:active {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.dash-cal-actions button {
+  flex: 1;
+  justify-content: center;
 }
 
 /* Anti-deadliner Milestone Date Chips */
@@ -4223,136 +4251,103 @@ button:active {
   border: 1px solid var(--line);
 }
 
-/* Interactive 5-Step Guided Walkthrough Tour */
+/* Minimal Native-Style Guide Sheet (zero SaaS clutter) */
 .tour-overlay {
   z-index: 260;
-  align-items: center;
+  align-items: flex-end;
   justify-content: center;
-  padding: 20px;
+  padding: 0;
 }
 
 .tour-card {
   width: 100%;
-  max-width: 390px;
+  max-width: 460px;
   background: var(--bg);
   color: var(--ink);
-  border: 1px solid var(--line);
-  border-radius: 26px;
-  padding: 20px;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
-  animation: riseIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  border-top: 1px solid var(--line);
+  border-radius: 26px 26px 0 0;
+  padding: 12px 24px calc(24px + env(safe-area-inset-bottom));
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.14);
+  animation: sheetUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (min-width: 640px) {
+  .tour-overlay {
+    align-items: center;
+    padding: 20px;
+  }
+  .tour-card {
+    max-width: 390px;
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 20px 24px 24px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.22);
+  }
 }
 
 .tour-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 10px;
+  margin-bottom: 22px;
 }
 
-.tour-step-badge {
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  color: var(--accent, #ff5d2e);
-  background: rgba(255, 93, 46, 0.12);
-  padding: 4px 10px;
+.tour-dots {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tour-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 999px;
+  background: var(--line);
+  transition: width 0.22s ease, background 0.22s ease;
+}
+
+.tour-dot.active {
+  width: 20px;
+  background: var(--ink);
 }
 
 .tour-skip-btn {
   border: 0;
   background: transparent;
   color: var(--muted);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.84rem;
+  font-weight: 500;
   cursor: pointer;
-  padding: 4px 8px;
-}
-
-.tour-progress-track {
-  width: 100%;
-  height: 4px;
-  background: var(--subtle);
-  border-radius: 999px;
-  overflow: hidden;
-  margin-bottom: 18px;
-}
-
-.tour-progress-fill {
-  height: 100%;
-  background: var(--accent, #ff5d2e);
-  border-radius: 999px;
-  transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  padding: 4px 2px;
 }
 
 .tour-visual {
-  width: 64px;
-  height: 64px;
-  border-radius: 20px;
-  background: rgba(255, 93, 46, 0.11);
-  color: var(--accent, #ff5d2e);
-  display: grid;
-  place-items: center;
-  margin-bottom: 14px;
+  width: 44px;
+  height: 44px;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-bottom: 12px;
 }
 
 .tour-visual svg {
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
 }
 
 .tour-title {
-  margin: 0 0 6px;
-  font-size: 1.24rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 .tour-desc {
-  margin: 0 0 12px;
-  font-size: 0.88rem;
-  line-height: 1.48;
+  margin: 0 0 24px;
+  font-size: 0.94rem;
+  line-height: 1.5;
   color: var(--muted);
-}
-
-.tour-bullets {
-  margin: 0 0 14px;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.tour-bullets li {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-  font-size: 0.84rem;
-  line-height: 1.4;
-  color: var(--ink);
-}
-
-.tour-bullets li::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--accent, #ff5d2e);
-  margin-top: 6px;
-  flex-shrink: 0;
-}
-
-.tour-hint {
-  font-size: 0.78rem;
-  font-weight: 600;
-  color: var(--ink);
-  background: var(--subtle);
-  border: 1px dashed var(--line);
-  border-radius: 12px;
-  padding: 9px 12px;
-  margin-bottom: 16px;
 }
 
 .tour-actions {
@@ -4367,75 +4362,81 @@ button:active {
   justify-content: center;
 }
 
-/* Recommended / Explore Content Cards */
+/* Quiet Hairline Explore List (no boxy cards, no badges, no arrows) */
 .rec-section {
-  margin-top: 18px;
-  padding-top: 4px;
+  margin-top: 20px;
 }
 
 .rec-head {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  margin-bottom: 10px;
+  padding: 0 2px 6px;
 }
 
 .rec-head h3 {
   margin: 0;
-  font-size: 0.96rem;
-  font-weight: 800;
-  letter-spacing: -0.01em;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 
-.rec-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-
-.rec-card {
+.rec-list {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  border-top: 1px solid var(--line);
+}
+
+.rec-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
   text-align: left;
-  padding: 14px;
-  border-radius: 18px;
-  background: var(--subtle);
-  border: 1px solid var(--line);
+  padding: 13px 2px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
   color: var(--ink);
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease;
+  transition: opacity 0.14s ease;
 }
 
-.rec-card:active {
-  transform: scale(0.97);
+.rec-row:active {
+  opacity: 0.55;
 }
 
-.rec-badge {
-  font-size: 0.68rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--accent, #ff5d2e);
+.rec-ico {
+  width: 36px;
+  height: 36px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--ink);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.rec-ico svg {
+  width: 17px;
+  height: 17px;
+}
+
+.rec-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
 }
 
 .rec-title {
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: 0.92rem;
+  font-weight: 600;
   line-height: 1.3;
 }
 
 .rec-sub {
-  font-size: 0.76rem;
+  font-size: 0.8rem;
   line-height: 1.35;
   color: var(--muted);
-}
-
-.rec-cta {
-  margin-top: auto;
-  padding-top: 4px;
-  font-size: 0.76rem;
-  font-weight: 700;
-  color: var(--ink);
 }

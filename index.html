@@ -14,7 +14,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=40" />
+  <link rel="stylesheet" href="styles.css?v=41" />
   <style>
     /* Critical inline safety + silky-smooth BeReal x IG motion for Post Viewer */
     .pd-fullscreen-overlay{position:fixed;inset:0;padding:0!important;margin:0;z-index:200;background:#080808!important;display:none;align-items:stretch!important;justify-content:center;overflow:hidden}
@@ -384,18 +384,14 @@
 
         <!-- Calendar & Reminder Card -->
         <div class="dash-cal-card">
-          <div class="dash-cal-head">
-            <div>
-              <div class="setting-title">Calendar</div>
-              <div class="meta" id="gcalStatusMeta">Export all deadlines in one tap</div>
-            </div>
-            <div class="setting-right">
-              <button class="solid-btn" id="exportAllIcsBtn" type="button">Export .ics</button>
-            </div>
+          <div>
+            <div class="setting-title">Calendar</div>
+            <div class="meta" id="gcalStatusMeta">Export all deadlines in one tap</div>
           </div>
           <div class="dash-cal-actions">
-            <button class="ghost-btn" id="gcalSyncAllBtn" type="button" style="display:none">Sync all</button>
+            <button class="solid-btn" id="exportAllIcsBtn" type="button">Export .ics</button>
             <button class="ghost-btn" id="connectGcalBtn" type="button">Google Sync</button>
+            <button class="ghost-btn" id="gcalSyncAllBtn" type="button" style="display:none">Sync all</button>
           </div>
         </div>
 
@@ -442,7 +438,6 @@
 
         <div class="profile-cta-row">
           <button class="ghost-btn flex-1" id="openCharSheetBtn" type="button" data-i18n="editCharBtn">Edit character</button>
-          <button class="ghost-btn flex-1" id="openSettingsHubBtn2" type="button" data-i18n="settingsBtn">Settings</button>
         </div>
 
         <div class="profile-tabs" role="tablist">
@@ -1080,19 +1075,17 @@
     </div>
   </div>
 
-  <!-- INTERACTIVE STEP-BY-STEP WALKTHROUGH TOUR -->
+  <!-- MINIMAL STEP-BY-STEP GUIDE SHEET -->
   <div class="overlay tour-overlay" id="tourOverlay" aria-hidden="true">
     <div class="tour-card" role="dialog" aria-modal="true" aria-labelledby="tourTitle">
+      <div class="grabber"></div>
       <div class="tour-top">
-        <span class="tour-step-badge" id="tourStepBadge">1 / 5</span>
+        <div class="tour-dots" id="tourDots"></div>
         <button class="tour-skip-btn" id="tourSkipBtn" type="button">Skip</button>
       </div>
-      <div class="tour-progress-track"><div class="tour-progress-fill" id="tourProgressFill" style="width:20%"></div></div>
       <div class="tour-visual" id="tourVisual"></div>
-      <h3 class="tour-title" id="tourTitle">Feed &amp; Explore</h3>
+      <h3 class="tour-title" id="tourTitle">Feed</h3>
       <p class="tour-desc" id="tourDesc"></p>
-      <ul class="tour-bullets" id="tourBullets"></ul>
-      <div class="tour-hint" id="tourHint"></div>
       <div class="tour-actions">
         <button class="ghost-btn" id="tourBackBtn" type="button">Back</button>
         <button class="solid-btn tour-next-btn" id="tourNextBtn" type="button">Next</button>
@@ -1170,7 +1163,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-  <script src="app.js?v=60"></script>
+  <script src="app.js?v=61"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>

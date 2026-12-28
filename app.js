@@ -1175,142 +1175,77 @@ function memberStatusInGroup(group, memberId) {
   return 'doing';
 }
 
-/* First-Time Contextual Section Tutorials + Interactive 5-Step Guided Tour */
+/* Quiet Contextual Notes + Minimal Native-Style Guide Sheet */
 const TIPS_STORAGE_KEY = 'showd_tips_seen_v1';
 const TOUR_STORAGE_KEY = 'showd_tour_done_v1';
 const SECTION_TIPS = {
   feed: {
     step: 0,
-    en: 'Switch to Explore for recommended community posts & starter ideas.',
-    id: 'Pindah ke Explore buat rekomendasi konten & ide check-in baru.',
+    en: 'Friends you follow appear here. Check Explore for more.',
+    id: 'Postingan teman yang kamu follow ada di sini.',
   },
   groups: {
     step: 2,
-    en: 'Create a group, share the invite link, then let AI split your PDF/brief.',
-    id: 'Buat grup, share link invite, lalu biarkan AI bagi bab dari PDF/teks.',
+    en: 'Add a group, share the link, or split a PDF brief.',
+    id: 'Buat grup, bagikan link, atau bagi tugas dari PDF.',
   },
   tasks: {
     step: 3,
-    en: 'Track all deadlines here — overdue tasks get a 1-tap Reschedule.',
-    id: 'Pantau semua deadline — tugas telat punya tombol Jadwal ulang 1-tap.',
+    en: 'Your group and personal deadlines, all in one place.',
+    id: 'Semua deadline grup & pribadi ngumpul di sini.',
   },
   you: {
     step: 4,
-    en: 'Tap your @handle to copy your unique ID so friends can find you.',
-    id: 'Ketuk @handle buat salin ID unikmu biar teman gampang nyari.',
+    en: 'Tap your @handle to copy your ID.',
+    id: 'Ketuk @handle buat salin ID unikmu.',
   },
 };
 
 const TOUR_STEPS = [
   {
     tab: 'feed',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
-    title: { en: 'Feed & Explore', id: 'Feed & Rekomendasi' },
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5L12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    title: { en: 'Quiet feed', id: 'Feed tenang' },
     desc: {
-      en: 'See real progress from people you follow — and discover recommended updates anytime.',
-      id: 'Lihat progres asli dari teman yang kamu follow — plus konten rekomendasi biar nggak sepi.',
+      en: 'Only people you follow show up here. Orange rings mean new updates you haven\'t seen yet.',
+      id: 'Hanya teman yang kamu follow muncul di sini. Lingkaran oranye artinya update baru belum dibuka.',
     },
-    bullets: {
-      en: [
-        'Orange story ring = new update you haven\'t opened yet.',
-        'Tap Explore to browse public community posts & starter ideas.',
-        'Search stays private: results only appear after you type a name or @id.',
-      ],
-      id: [
-        'Lingkaran story oranye = update baru yang belum kamu buka.',
-        'Buka tab Explore buat lihat postingan publik & ide mulai cepat.',
-        'Pencarian tetap privat: hasil baru muncul setelah kamu ketik nama / @id.',
-      ],
-    },
-    hint: { en: 'Try: Tap Explore or the Search icon at top right.', id: 'Coba: Ketuk Explore atau ikon Search di kanan atas.' },
   },
   {
     tab: 'feed',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>',
-    title: { en: '1:1 Dual Cam Proof', id: 'Foto Bukti Dual Cam 1:1' },
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>',
+    title: { en: '1:1 Dual Cam', id: 'Dual Cam 1:1' },
     desc: {
-      en: 'Post quick photo proof Snapchat-style — front camera first, then your workspace.',
-      id: 'Drop bukti progres ala Snapchat — kamera depan dulu, baru kamera belakang.',
+      en: 'Tap + to snap front and back camera side by side, link a task, and drop proof.',
+      id: 'Ketuk + buat foto depan & belakang berdampingan, kaitkan tugas, lalu posting.',
     },
-    bullets: {
-      en: [
-        'Tap the orange + button in the center of the bottom bar.',
-        'Snap in Dual mode so both sides stay crisp in a 1:1 frame.',
-        'Link a task, add a quick note, or attach a Spotify song.',
-      ],
-      id: [
-        'Ketuk tombol + oranye di tengah bawah layar.',
-        'Pakai mode Dual biar kedua foto pas di frame 1:1 tanpa terpotong.',
-        'Kaitkan ke tugas, tambah caption, atau tempel lagu Spotify.',
-      ],
-    },
-    hint: { en: 'Try: Tap the orange + button when you\'re ready to check in.', id: 'Coba: Ketuk tombol + oranye pas siap check-in.' },
   },
   {
     tab: 'groups',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
-    title: { en: 'Groups & AI Auto-Split', id: 'Grup & AI Auto-Split' },
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>',
+    title: { en: 'Split group work', id: 'Bagi tugas grup' },
     desc: {
-      en: 'Turn messy assignments or PDFs into fair chapters, subchapters & realistic dates.',
-      id: 'Ubah brief tugas atau PDF jadi bab, subbab, dan jadwal anti-deadliner otomatis.',
+      en: 'Share an invite link, then paste instructions or upload a PDF to split tasks fairly.',
+      id: 'Bagikan link invite, lalu tempel teks atau upload PDF buat bagi tugas otomatis.',
     },
-    bullets: {
-      en: [
-        'Tap + New, pick your team size, then share the invite link on WhatsApp.',
-        'Open Auto-split: paste instructions or upload a PDF brief.',
-        'Archive or delete finished groups directly from the banner.',
-      ],
-      id: [
-        'Ketuk + New, pilih jumlah orang, lalu bagikan link invite ke WA.',
-        'Buka Auto-split: tempel teks instruksi atau upload file PDF.',
-        'Arsipkan atau hapus grup yang udah kelar langsung dari banner.',
-      ],
-    },
-    hint: { en: 'Try: Open the Groups tab and tap + New.', id: 'Coba: Buka tab Groups lalu ketuk + New.' },
   },
   {
     tab: 'tasks',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
-    title: { en: 'Today & Calendar Sync', id: 'Today & Sinkron Kalender' },
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="3"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>',
+    title: { en: 'Stay ahead', id: 'Nggak mepet deadline' },
     desc: {
-      en: 'Never miss a deadline with one dashboard for group & personal tasks.',
-      id: 'Semua tugas grup & pribadi ngumpul di satu dashboard lengkap sama Piko.',
+      en: 'All your milestones live in Today. Export deadlines as .ics or sync Google Calendar.',
+      id: 'Semua target ada di Today. Export deadline jadi .ics atau sambungkan Google Calendar.',
     },
-    bullets: {
-      en: [
-        'Missed a daily target? Tap Reschedule to spread tasks fairly.',
-        'Export all deadlines as .ics (zero warnings) or connect Google Calendar.',
-        'Piko reacts live to overdue, due-today, and completed milestones.',
-      ],
-      id: [
-        'Target harian lewat? Ketuk Jadwal ulang biar tugas otomatis dibagi ulang.',
-        'Export semua deadline jadi file .ics atau sambungkan Google Calendar.',
-        'Maskot Piko merespons progres aslimu secara otomatis.',
-      ],
-    },
-    hint: { en: 'Try: Open Today to check overdue alerts & Calendar export.', id: 'Coba: Buka Today buat cek pengingat & export kalender.' },
   },
   {
     tab: 'you',
-    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>',
-    title: { en: 'Your Profile & Story Share', id: 'Profil, @handle & Share Story' },
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>',
+    title: { en: 'Share your ID', id: 'Bagikan ID unik' },
     desc: {
-      en: 'Share your unique ID, track who viewed your posts & post clean IG Story cards.',
-      id: 'Bagikan ID unikmu, cek siapa yang nonton, & share kartu IG Story kaca.',
+      en: 'Tap your @handle on You to copy it. Open any post to check viewers, reply, or share to Story.',
+      id: 'Ketuk @handle di profil buat salin ID. Buka postingan untuk cek penonton, balas, atau share Story.',
     },
-    bullets: {
-      en: [
-        'Tap your @handle at the top of You to copy your unique ID.',
-        'Tap any post in your grid to preview, check viewers & reply to comments.',
-        'Use the ⋯ menu to edit, delete, or share a frosted-glass Story card.',
-      ],
-      id: [
-        'Ketuk @handle di atas profil buat salin ID unikmu.',
-        'Ketuk postingan di grid buat preview, lihat penonton & balas komen.',
-        'Pakai menu ⋯ buat edit, hapus, atau share kartu Story kaca.',
-      ],
-    },
-    hint: { en: 'Tip: Replay this tour anytime in Settings → Replay tutorials.', id: 'Tips: Ulangi tur kapan aja di Settings → Ulangi tutorial.' },
   },
 ];
 
@@ -1321,20 +1256,20 @@ function renderTourStep() {
   const s = TOUR_STEPS[activeTourIdx];
   if (!ov || !s) return;
   const lang = state.lang === 'id' ? 'id' : 'en';
-  document.getElementById('tourStepBadge').textContent = `${activeTourIdx + 1} / ${TOUR_STEPS.length}`;
-  document.getElementById('tourProgressFill').style.width = `${((activeTourIdx + 1) / TOUR_STEPS.length) * 100}%`;
+  const dotsWrap = document.getElementById('tourDots');
+  if (dotsWrap) {
+    dotsWrap.innerHTML = TOUR_STEPS.map((_, i) => `<span class="tour-dot ${i === activeTourIdx ? 'active' : ''}"></span>`).join('');
+  }
   document.getElementById('tourVisual').innerHTML = s.icon;
   document.getElementById('tourTitle').textContent = s.title[lang];
   document.getElementById('tourDesc').textContent = s.desc[lang];
-  document.getElementById('tourBullets').innerHTML = s.bullets[lang].map((b) => `<li>${esc(b)}</li>`).join('');
-  document.getElementById('tourHint').textContent = s.hint[lang];
   document.getElementById('tourSkipBtn').textContent = lang === 'id' ? 'Lewati' : 'Skip';
   const backBtn = document.getElementById('tourBackBtn');
   backBtn.textContent = lang === 'id' ? 'Kembali' : 'Back';
   backBtn.style.visibility = activeTourIdx === 0 ? 'hidden' : 'visible';
   const nextBtn = document.getElementById('tourNextBtn');
   nextBtn.textContent = activeTourIdx === TOUR_STEPS.length - 1
-    ? (lang === 'id' ? 'Mulai pakai showd.' : 'Start using showd.')
+    ? (lang === 'id' ? 'Selesai' : 'Done')
     : (lang === 'id' ? 'Lanjut' : 'Next');
 }
 
@@ -1467,33 +1402,29 @@ function renderFeed() {
   });
 
   const isId = state.lang === 'id';
-  const recCards = [
+  const recItems = [
     {
-      badge: isId ? 'Ide Check-in' : 'Check-in idea',
-      title: isId ? 'Foto bukti 1:1 pertamamu' : 'Drop your first 1:1 proof',
-      sub: isId ? 'Dual Cam depan + belakang biar streak langsung mulai.' : 'Snap front + back Dual Cam and start your streak.',
-      cta: isId ? 'Buka kamera →' : 'Open camera →',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><line x1="12" y1="5" x2="12" y2="19"/></svg>',
+      title: isId ? 'Foto check-in 1:1' : 'Drop a check-in',
+      sub: isId ? 'Dual Cam depan & belakang' : 'Snap a 1:1 photo update',
       action: 'cam',
     },
     {
-      badge: isId ? 'AI Auto-split' : 'AI Auto-split',
-      title: isId ? 'Bagi tugas dari PDF / teks' : 'Split a PDF or brief with AI',
-      sub: isId ? 'Otomatis jadi bab, subbab & deadline anti-deadliner.' : 'Turn briefs into chapters, subchapters & paced dates.',
-      cta: isId ? 'Buat grup →' : 'Start a group →',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>',
+      title: isId ? 'Buat grup baru' : 'Start a group',
+      sub: isId ? 'Bagi tugas dari teks atau PDF' : 'Split tasks from a brief or PDF',
       action: 'group',
     },
     {
-      badge: isId ? 'Teman' : 'Friends',
-      title: isId ? 'Cari teman pakai @id / Kontak' : 'Find friends via @id or Contacts',
-      sub: isId ? 'Ajak teman satu kelompok atau sinkron dari kontak HP.' : 'Invite teammates or discover friends from contacts.',
-      cta: isId ? 'Cari teman →' : 'Search friends →',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="20" y1="20" x2="16.2" y2="16.2"/></svg>',
+      title: isId ? 'Cari teman' : 'Find friends',
+      sub: isId ? 'Lewat @handle atau kontak' : 'By @handle or contacts',
       action: 'search',
     },
     {
-      badge: isId ? 'Panduan' : 'Walkthrough',
-      title: isId ? 'Tur singkat 5 langkah' : '5-step interactive tour',
-      sub: isId ? 'Pelajari semua fitur showd. biar makin gampang.' : 'Learn how Feed, Dual Cam, AI Groups & Calendar work.',
-      cta: isId ? 'Mulai tur →' : 'Start tour →',
+      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.7 2.2c-.8.4-1.2 1-1.2 1.8"/><circle cx="12" cy="16.5" r="0.6" fill="currentColor"/></svg>',
+      title: isId ? 'Cara pakai showd.' : 'How showd. works',
+      sub: isId ? 'Panduan singkat' : 'Short walkthrough',
       action: 'tour',
     },
   ];
@@ -1502,17 +1433,17 @@ function renderFeed() {
   const recHtml = showRecommended
     ? `<section class="rec-section">
         <div class="rec-head">
-          <h3>${isId ? 'Rekomendasi untukmu' : 'Recommended for you'}</h3>
-          <span class="meta">${isId ? 'Mulai cepat' : 'Starter ideas'}</span>
+          <h3>${isId ? 'Mulai' : 'Get started'}</h3>
         </div>
-        <div class="rec-grid">
-          ${recCards
+        <div class="rec-list">
+          ${recItems
             .map(
-              (c) => `<button class="rec-card" data-rec-action="${c.action}" type="button">
-                <span class="rec-badge">${esc(c.badge)}</span>
-                <span class="rec-title">${esc(c.title)}</span>
-                <span class="rec-sub">${esc(c.sub)}</span>
-                <span class="rec-cta">${esc(c.cta)}</span>
+              (c) => `<button class="rec-row" data-rec-action="${c.action}" type="button">
+                <span class="rec-ico">${c.icon}</span>
+                <span class="rec-copy">
+                  <span class="rec-title">${esc(c.title)}</span>
+                  <span class="rec-sub">${esc(c.sub)}</span>
+                </span>
               </button>`
             )
             .join('')}
@@ -1801,7 +1732,12 @@ function renderGroups() {
 
 function renderTasks() {
   const days = state.lang === 'id' ? ['S', 'S', 'R', 'K', 'J', 'S', 'M'] : ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const lit = [true, true, false, true, true, true, state.postedToday];
+  const sCount = Number(state.streak || 0);
+  const lit = days.map((_, i) => {
+    const daysAgo = 6 - i;
+    if (daysAgo === 0) return Boolean(state.postedToday);
+    return sCount > (state.postedToday ? daysAgo : daysAgo - 1) && sCount > 0;
+  });
   document.getElementById('weekStrip').innerHTML = days
     .map((d, i) => `<div class="w-cell ${lit[i] ? 'lit' : ''}">${d}<span class="w-dot"></span></div>`)
     .join('');
@@ -4638,7 +4574,7 @@ document.getElementById('openSettingsHubBtn').addEventListener('click', () => {
   updatePermissionLabels();
   document.getElementById('settingsHubSheet').classList.add('open');
 });
-document.getElementById('openSettingsHubBtn2').addEventListener('click', () => {
+document.getElementById('openSettingsHubBtn2')?.addEventListener('click', () => {
   updatePermissionLabels();
   document.getElementById('settingsHubSheet').classList.add('open');
 });

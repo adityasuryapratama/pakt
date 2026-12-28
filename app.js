@@ -1912,8 +1912,7 @@ function renderYou() {
   if (sGcSync) sGcSync.style.display = gcConnected ? '' : 'none';
   const pGcMeta = document.getElementById('permGcalMeta');
   if (pGcMeta) pGcMeta.textContent = gcConnected ? (state.lang === 'id' ? 'Terhubung ✓' : 'Connected ✓') : (state.lang === 'id' ? 'Sambungkan ›' : 'Connect ›');
-  const spMeta = document.getElementById('spotifyStatusMeta');
-  if (spMeta) spMeta.textContent = state.lang === 'id' ? 'Siap · Preview gratis' : 'Ready · Free preview';
+  if (window.showdSpotify?.updateStatusUI) window.showdSpotify.updateStatusUI();
 
   // Profile Tabs (Updates / Reposts / Private)
   document.querySelectorAll('[data-profile-tab]').forEach((b) => {
@@ -4678,12 +4677,9 @@ document.getElementById('obRandomizeBtn').addEventListener('click', () => {
   renderOnboarding();
 });
 document.getElementById('connectSpotifyBtn')?.addEventListener('click', () => {
-  closeSheet('settingsHubSheet');
-  document.getElementById('openMusicSheetBtn')?.click();
-  if (!document.getElementById('musicSheet')?.classList.contains('open')) {
-    document.getElementById('musicSheet')?.classList.add('open');
-  }
-  toast(state.lang === 'id' ? 'Pencarian lagu siap dipakai tanpa login!' : 'Music search is ready — no login needed!');
+  if (!window.showdSpotify) return;
+  if (window.showdSpotify.isConnected()) window.showdSpotify.disconnect();
+  else window.showdSpotify.connect();
 });
 
 /* Subtle interactive 3D parallax tilt on avatar cards */

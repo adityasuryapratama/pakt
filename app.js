@@ -3310,11 +3310,27 @@ async function sharePostAsBeRealCard(post) {
     ctx.fillText(tLabel, drawX + 24, drawY + 39);
   }
 
-  // 6. Quiet editorial footer below glass card
+  // 6. Quiet editorial footer + clickable-looking link pill below glass card
   ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,255,255,0.6)';
+  ctx.fillStyle = 'rgba(255,255,255,0.62)';
   ctx.font = '600 24px Inter, sans-serif';
-  ctx.fillText('showd.  ·  show up, show proof', W / 2, cardY + cardH + 92);
+  ctx.fillText('showd.  ·  show up, show proof', W / 2, cardY + cardH + 78);
+
+  const linkTxt = 'showdapp.vercel.app';
+  ctx.font = '700 26px Inter, sans-serif';
+  const lw = ctx.measureText(linkTxt).width + 52;
+  const lh = 52;
+  const lx = (W - lw) / 2;
+  const ly = cardY + cardH + 106;
+  ctx.fillStyle = 'rgba(255,255,255,0.11)';
+  ctx.beginPath();
+  ctx.roundRect(lx, ly, lw, lh, 999);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(linkTxt, W / 2, ly + 35);
 
   c.toBlob(async (blob) => {
     if (!blob) return;

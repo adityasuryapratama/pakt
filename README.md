@@ -7,17 +7,10 @@ A mobile-first student web app (PWA) for group projects, AI auto-splitting, anti
 **Live app:** https://showdapp.vercel.app/  
 **Mirror:** https://adityasuryapratama.github.io/showd/
 
-## Live UI Screenshots
-Captured directly from **[showdapp.vercel.app](https://showdapp.vercel.app/)**:
+## Live Mobile UI
+Real screenshots captured directly from **[showdapp.vercel.app](https://showdapp.vercel.app/)**:
 
-| Today Dashboard | Settings Sheet |
-| :---: | :---: |
-| <img src="./assets/screenshots/live-today.png" alt="showd. Today Dashboard live screenshot" width="320" /> | <img src="./assets/screenshots/live-settings.png" alt="showd. Settings Sheet live screenshot" width="320" /> |
-
-## Concept Preview (8-bit Sample Avatars)
-Stylized preview showing how **1:1 Dual Cam Proof** and **AI Auto-Split** look in action (using 8-bit illustrations instead of real faces):
-
-![showd. concept preview — Today dashboard, 1:1 Dual Cam Proof, and AI Auto-Split](./assets/showd-showcase.jpg)
+![showd. real mobile UI screenshots — Today Dashboard and Settings & Theme](./assets/showd-phones.png)
 
 ## How AI Auto-Split Works (`api/split.js`)
 AI Auto-Split runs as a **Vercel Serverless Function** (`POST /api/split`) designed specifically for student group assignments:

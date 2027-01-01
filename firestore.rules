@@ -1,0 +1,386 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (showd. Web App)
+// ===============================================================
+//
+// Collection: /users/{uid}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - displayName: string (optional, <= 80 chars)
+//   - handle: string (optional, <= 50 chars)
+//   - email: string (optional, <= 254 chars)
+//   - avatar: map or null (optional) - avatar config / photo data
+//   - bio: string (optional, <= 500 chars)
+//   - defaultPrivacy: string (optional, in ['public', 'followers', 'private'])
+//   - followersCount: number (optional, >= 0)
+//   - followingCount: number (optional, >= 0)
+//   - state: map (optional) - synced client application state
+//   - updatedAt: timestamp (optional)
+//
+// Subcollection: /users/{uid}/notifications/{notifId}
+// Document ID: auto-generated ID
+// Fields:
+//   - type: string (required, <= 40 chars)
+//   - text: string (required, <= 300 chars)
+//   - fromUid: string (required, <= 128 chars, must match request.auth.uid on create)
+//   - fromName: string (optional, <= 80 chars)
+//   - timeLabel: string (optional, <= 20 chars)
+//   - resolved: bool (required, false on create)
+//   - createdAt: timestamp (optional)
+//
+// Subcollection: /users/{uid}/followers/{followerUid}
+// Document ID: follower's Firebase Auth UID
+// Fields:
+//   - name: string (optional, <= 80 chars)
+//   - handle: string (optional, <= 50 chars)
+//   - avatar: map or null (optional)
+//   - at: timestamp (optional)
+//
+// Subcollection: /users/{uid}/following/{targetUid}
+// Document ID: target user's Firebase Auth UID
+// Fields:
+//   - name: string (optional, <= 80 chars)
+//   - handle: string (optional, <= 50 chars)
+//   - avatar: map or null (optional)
+//   - at: timestamp (optional)
+//
+// Collection: /posts/{postId}
+// Document ID: client-generated post ID
+// Fields:
+//   - authorUid: string (required, immutable, matches creator UID)
+//   - authorName: string (optional, <= 80 chars)
+//   - authorHandle: string (optional, <= 50 chars)
+//   - authorAvatar: map or null (optional)
+//   - groupId: string or null (optional, <= 128 chars)
+//   - taskTitle: string (optional, <= 200 chars)
+//   - caption: string (optional, <= 2000 chars)
+//   - imageData: string or null (optional, <= 400000 chars - compressed base64 JPEG)
+//   - link: string (optional, <= 2000 chars)
+//   - createdAtMs: number (optional, >= 0)
+//   - timeLabel: string (optional, <= 20 chars)
+//   - month: string (optional, <= 40 chars)
+//   - visibility: string (required, in ['public', 'followers', 'private'])
+//   - song: map or null (optional)
+//   - taggedIds: list of strings (optional, <= 50 items)
+//   - likedBy: list of UIDs (optional, <= 10000 items)
+//   - repostedBy: list of UIDs (optional, <= 10000 items)
+//   - viewedBy: list of UIDs (optional, <= 10000 items)
+//   - likes: number (optional, >= 0)
+//   - reposts: number (optional, >= 0)
+//   - comments: list of maps (optional, <= 500 items)
+//   - createdAt: timestamp (optional, immutable)
+//
+// Collection: /groups/{groupId}
+// Document ID: client-generated group ID (doubles as invite link ID)
+// Fields:
+//   - id: string (optional, <= 128 chars)
+//   - ownerUid: string (required on create, immutable for non-owners)
+//   - name: string (optional, <= 120 chars)
+//   - memberIds: list of UIDs (required, <= 200 items)
+//   - tasks: list of maps (optional, <= 500 items)
+//   - updatedAt: timestamp (optional)
+//   (additional group metadata fields supported by app.js)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalNullableString(data, field, maxLen) {
+      return !(field in data) || data[field] == null || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isOptionalMapOrNull(data, field) {
+      return !(field in data) || data[field] == null || data[field] is map;
+    }
+
+    function isOptionalNonNegNumber(data, field) {
+      return !(field in data) || (data[field] is number && data[field] >= 0);
+    }
+
+    function isOptionalList(data, field, maxSize) {
+      return !(field in data) || (data[field] is list && data[field].size() <= maxSize);
+    }
+
+    function isOptionalTimestamp(data, field) {
+      return !(field in data) || data[field] is timestamp;
+    }
+
+    function isValidEmail(email) {
+      return email is string &&
+        email.size() <= 254 &&
+        (email == '' || email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"));
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function onlyToggledSelf(newList, oldList) {
+      let added = newList.toSet().difference(oldList.toSet());
+      let removed = oldList.toSet().difference(newList.toSet());
+      return added.hasOnly([request.auth.uid]) && removed.hasOnly([request.auth.uid]);
+    }
+
+    function onlyAddedSelf(newList, oldList) {
+      let added = newList.toSet().difference(oldList.toSet());
+      let removed = oldList.toSet().difference(newList.toSet());
+      return added.hasOnly([request.auth.uid]) && removed.size() == 0;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasOnly([
+          'displayName', 'handle', 'email', 'avatar', 'bio',
+          'defaultPrivacy', 'followersCount', 'followingCount',
+          'state', 'updatedAt'
+        ]) &&
+        isOptionalString(data, 'displayName', 80) &&
+        isOptionalString(data, 'handle', 50) &&
+        (!('email' in data) || isValidEmail(data.email)) &&
+        isOptionalMapOrNull(data, 'avatar') &&
+        isOptionalString(data, 'bio', 500) &&
+        (!('defaultPrivacy' in data) || data.defaultPrivacy in ['public', 'followers', 'private']) &&
+        isOptionalNonNegNumber(data, 'followersCount') &&
+        isOptionalNonNegNumber(data, 'followingCount') &&
+        isOptionalMapOrNull(data, 'state') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['type', 'text', 'fromUid', 'resolved']) &&
+        data.keys().hasOnly([
+          'type', 'text', 'fromUid', 'fromName', 'timeLabel', 'resolved', 'createdAt'
+        ]) &&
+        data.type is string && data.type.size() > 0 && data.type.size() <= 40 &&
+        data.text is string && data.text.size() <= 300 &&
+        data.fromUid is string && data.fromUid.size() <= 128 &&
+        isOptionalString(data, 'fromName', 80) &&
+        isOptionalString(data, 'timeLabel', 20) &&
+        data.resolved is bool &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidFollowEdge(data) {
+      return data.keys().hasOnly(['name', 'handle', 'avatar', 'at']) &&
+        isOptionalString(data, 'name', 80) &&
+        isOptionalString(data, 'handle', 50) &&
+        isOptionalMapOrNull(data, 'avatar') &&
+        isOptionalTimestamp(data, 'at');
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['authorUid', 'visibility']) &&
+        data.keys().hasOnly([
+          'authorUid', 'authorName', 'authorHandle', 'authorAvatar',
+          'groupId', 'taskTitle', 'caption', 'imageData', 'link',
+          'createdAtMs', 'timeLabel', 'month', 'visibility', 'song',
+          'taggedIds', 'likedBy', 'repostedBy', 'viewedBy',
+          'likes', 'reposts', 'comments', 'createdAt'
+        ]) &&
+        data.authorUid is string && data.authorUid.size() > 0 && data.authorUid.size() <= 128 &&
+        isOptionalString(data, 'authorName', 80) &&
+        isOptionalString(data, 'authorHandle', 50) &&
+        isOptionalMapOrNull(data, 'authorAvatar') &&
+        isOptionalNullableString(data, 'groupId', 128) &&
+        isOptionalString(data, 'taskTitle', 200) &&
+        isOptionalString(data, 'caption', 2000) &&
+        isOptionalNullableString(data, 'imageData', 400000) &&
+        isOptionalString(data, 'link', 2000) &&
+        isOptionalNonNegNumber(data, 'createdAtMs') &&
+        isOptionalString(data, 'timeLabel', 20) &&
+        isOptionalString(data, 'month', 40) &&
+        data.visibility in ['public', 'followers', 'private'] &&
+        isOptionalMapOrNull(data, 'song') &&
+        isOptionalList(data, 'taggedIds', 50) &&
+        isOptionalList(data, 'likedBy', 10000) &&
+        isOptionalList(data, 'repostedBy', 10000) &&
+        isOptionalList(data, 'viewedBy', 10000) &&
+        isOptionalNonNegNumber(data, 'likes') &&
+        isOptionalNonNegNumber(data, 'reposts') &&
+        isOptionalList(data, 'comments', 500) &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function isValidLikeUpdate() {
+      let oldLiked = ('likedBy' in resource.data && resource.data.likedBy is list) ? resource.data.likedBy : [];
+      let newLiked = request.resource.data.likedBy;
+      let oldCount = ('likes' in resource.data && resource.data.likes is number) ? resource.data.likes : 0;
+      let newCount = request.resource.data.likes;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy', 'likes']) &&
+        newLiked is list && newLiked.size() <= 10000 &&
+        onlyToggledSelf(newLiked, oldLiked) &&
+        newCount is number && newCount >= 0 &&
+        (newCount == oldCount || newCount == oldCount + 1 || newCount == oldCount - 1);
+    }
+
+    function isValidRepostUpdate() {
+      let oldRep = ('repostedBy' in resource.data && resource.data.repostedBy is list) ? resource.data.repostedBy : [];
+      let newRep = request.resource.data.repostedBy;
+      let oldCount = ('reposts' in resource.data && resource.data.reposts is number) ? resource.data.reposts : 0;
+      let newCount = request.resource.data.reposts;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repostedBy', 'reposts']) &&
+        newRep is list && newRep.size() <= 10000 &&
+        onlyToggledSelf(newRep, oldRep) &&
+        newCount is number && newCount >= 0 &&
+        (newCount == oldCount || newCount == oldCount + 1 || newCount == oldCount - 1);
+    }
+
+    function isValidCommentUpdate() {
+      let oldComments = ('comments' in resource.data && resource.data.comments is list) ? resource.data.comments : [];
+      let newComments = request.resource.data.comments;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
+        newComments is list && newComments.size() <= 500 &&
+        newComments.size() == oldComments.size() + 1 &&
+        newComments.hasAll(oldComments) &&
+        newComments[newComments.size() - 1] is map &&
+        newComments[newComments.size() - 1].authorUid == request.auth.uid;
+    }
+
+    function isValidViewUpdate() {
+      let oldViews = ('viewedBy' in resource.data && resource.data.viewedBy is list) ? resource.data.viewedBy : [];
+      let newViews = request.resource.data.viewedBy;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']) &&
+        newViews is list && newViews.size() <= 10000 &&
+        onlyAddedSelf(newViews, oldViews);
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll(['memberIds']) &&
+        data.memberIds is list && data.memberIds.size() <= 200 &&
+        isOptionalString(data, 'id', 128) &&
+        isOptionalString(data, 'name', 120) &&
+        isOptionalString(data, 'ownerUid', 128) &&
+        isOptionalList(data, 'tasks', 500) &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
+    function isValidGroupJoin() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+        request.resource.data.memberIds is list &&
+        request.resource.data.memberIds.size() <= 200 &&
+        onlyAddedSelf(request.resource.data.memberIds, resource.data.memberIds);
+    }
+
+    // ===============================================================
+    // Default Deny
+    // ===============================================================
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // /users/{uid}
+    // ===============================================================
+    // Read allowed for signed-in users so the live user directory query
+    // (db.collection('users').limit(60)) works. See trade-off note regarding
+    // splitting email/state into a private subcollection/collection.
+    match /users/{uid} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(uid) && isValidUser(request.resource.data);
+      allow update: if isOwner(uid) && isValidUser(request.resource.data);
+      allow delete: if isOwner(uid);
+
+      // /users/{uid}/notifications/{notifId}
+      match /notifications/{notifId} {
+        allow read: if isOwner(uid);
+        allow create: if isAuthenticated() &&
+          request.resource.data.fromUid == request.auth.uid &&
+          request.resource.data.resolved == false &&
+          isValidNotification(request.resource.data);
+        allow update: if isOwner(uid) &&
+          isValidNotification(request.resource.data) &&
+          areImmutableFieldsUnchanged(['type', 'text', 'fromUid', 'fromName', 'timeLabel', 'createdAt']);
+        allow delete: if isOwner(uid);
+      }
+
+      // /users/{uid}/followers/{followerUid}
+      match /followers/{followerUid} {
+        allow read: if isOwner(uid) || isOwner(followerUid);
+        allow create, update: if (isOwner(followerUid) || isOwner(uid)) &&
+          isValidFollowEdge(request.resource.data);
+        allow delete: if isOwner(followerUid) || isOwner(uid);
+      }
+
+      // /users/{uid}/following/{targetUid}
+      match /following/{targetUid} {
+        allow read: if isOwner(uid) || isOwner(targetUid);
+        allow create, update: if (isOwner(uid) || isOwner(targetUid)) &&
+          isValidFollowEdge(request.resource.data);
+        allow delete: if isOwner(uid) || isOwner(targetUid);
+      }
+    }
+
+    // ===============================================================
+    // /posts/{postId}
+    // ===============================================================
+    match /posts/{postId} {
+      allow read: if isAuthenticated() &&
+        (resource.data.visibility != 'private' || resource.data.authorUid == request.auth.uid);
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.authorUid == request.auth.uid &&
+        isValidPost(request.resource.data);
+
+      allow update: if isAuthenticated() && (
+        (resource.data.authorUid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['authorUid', 'createdAt']) &&
+          isValidPost(request.resource.data)) ||
+        isValidLikeUpdate() ||
+        isValidRepostUpdate() ||
+        isValidCommentUpdate() ||
+        isValidViewUpdate()
+      );
+
+      allow delete: if isAuthenticated() && resource.data.authorUid == request.auth.uid;
+    }
+
+    // ===============================================================
+    // /groups/{groupId}
+    // ===============================================================
+    match /groups/{groupId} {
+      // Allow get for invite-link joining (?join=<groupId>),
+      // but restrict list strictly to groups where the user is a member.
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+
+      allow create: if isAuthenticated() &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.auth.uid in request.resource.data.memberIds &&
+        isValidGroup(request.resource.data);
+
+      allow update: if isAuthenticated() && (
+        (request.auth.uid in resource.data.memberIds &&
+          (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid) &&
+          isValidGroup(request.resource.data)) ||
+        (isValidGroupJoin() && isValidGroup(request.resource.data))
+      );
+
+      allow delete: if isAuthenticated() && (
+        resource.data.ownerUid == request.auth.uid ||
+        (!('ownerUid' in resource.data) && request.auth.uid in resource.data.memberIds)
+      );
+    }
+  }
+}

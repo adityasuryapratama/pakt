@@ -26,8 +26,8 @@ body {
   background: var(--subtle);
   color: var(--ink);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 15px;
-  line-height: 1.45;
+  font-size: 15.5px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -208,12 +208,13 @@ textarea {
 }
 
 .meta {
-  font-size: 0.8rem;
+  font-size: 0.84rem;
+  line-height: 1.48;
   color: var(--muted);
 }
 
 .eyebrow {
-  font-size: 0.68rem;
+  font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -681,8 +682,9 @@ textarea {
 }
 
 .t-title {
-  font-size: 0.9rem;
+  font-size: 0.94rem;
   font-weight: 600;
+  line-height: 1.4;
 }
 
 .t-title.done {
@@ -691,9 +693,10 @@ textarea {
 }
 
 .t-meta {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 3px;
+  line-height: 1.45;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -708,7 +711,7 @@ textarea {
   background: none;
   border: none;
   padding: 0;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
   font-weight: 500;
   cursor: pointer;
 }
@@ -716,8 +719,8 @@ textarea {
 .st-pill {
   border: none;
   border-radius: 999px;
-  padding: 5px 10px;
-  font-size: 0.72rem;
+  padding: 6px 12px;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
@@ -2752,10 +2755,10 @@ button:active {
 .plan-card {
   border-radius: 16px;
   background: var(--subtle);
-  padding: 11px 13px;
+  padding: 13px 15px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 6px;
 }
 
 .plan-card-top {
@@ -2766,14 +2769,15 @@ button:active {
 }
 
 .plan-card-title {
-  font-size: 0.86rem;
+  font-size: 0.94rem;
   font-weight: 700;
+  line-height: 1.38;
 }
 
 .weight-pill {
   border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.68rem;
+  padding: 3px 9px;
+  font-size: 0.76rem;
   font-weight: 700;
   white-space: nowrap;
 }
@@ -2783,9 +2787,9 @@ button:active {
 .w-heavy { background: var(--bad-bg); color: var(--bad); }
 
 .plan-desc {
-  font-size: 0.75rem;
+  font-size: 0.86rem;
   color: var(--muted);
-  line-height: 1.35;
+  line-height: 1.52;
 }
 
 .fair-member-row {
@@ -2793,24 +2797,25 @@ button:active {
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 10px 12px;
+  padding: 11px 13px;
   border-radius: 16px;
   background: var(--subtle);
 }
 
 .fair-member-tasks {
-  font-size: 0.76rem;
+  font-size: 0.82rem;
   color: var(--muted);
   margin-top: 2px;
+  line-height: 1.45;
 }
 
 .fair-pts-badge {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--accent);
   background: var(--accent-bg);
   border-radius: 999px;
-  padding: 3px 9px;
+  padding: 3px 10px;
   white-space: nowrap;
 }
 
@@ -3365,27 +3370,28 @@ button:active {
   background: var(--subtle);
   color: var(--muted);
   border-radius: 999px;
-  padding: 2px 8px;
-  font-size: 0.7rem;
+  padding: 4px 10px;
+  font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
 }
 
 .subtask-box {
   margin-top: 8px;
-  padding: 8px 10px;
+  padding: 10px 12px;
   border-radius: 12px;
   background: var(--subtle);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
 }
 
 .subtask-item {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: 8px;
-  font-size: 0.8rem;
+  font-size: 0.88rem;
+  line-height: 1.45;
   cursor: pointer;
 }
 
@@ -3424,8 +3430,8 @@ button:active {
   background: var(--bg);
   color: var(--ink);
   border-radius: 8px;
-  padding: 5px 8px;
-  font-size: 0.76rem;
+  padding: 7px 10px;
+  font-size: 0.84rem;
   outline: none;
 }
 
@@ -3434,8 +3440,8 @@ button:active {
   background: var(--ink);
   color: var(--bg);
   border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 0.74rem;
+  padding: 7px 12px;
+  font-size: 0.82rem;
   font-weight: 600;
   cursor: pointer;
 }
@@ -3693,9 +3699,9 @@ button:active {
 
 /* Anti-deadliner Milestone Date Chips */
 .milestone-due-pill {
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   font-weight: 700;
-  padding: 2px 7px;
+  padding: 3px 9px;
   border-radius: 999px;
   background: var(--subtle);
   color: var(--ink);
@@ -3705,25 +3711,26 @@ button:active {
 }
 
 .plan-sub-list {
-  margin-top: 6px;
-  padding-top: 6px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px dashed var(--line);
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 5px;
 }
 
 .plan-sub-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
-  font-size: 0.76rem;
+  gap: 10px;
+  font-size: 0.84rem;
+  line-height: 1.48;
   color: var(--muted);
 }
 
 .subtask-due {
-  font-size: 0.68rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
@@ -4376,7 +4383,7 @@ button:active {
 
 .rec-head h3 {
   margin: 0;
-  font-size: 0.84rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: var(--muted);
 }
@@ -4430,13 +4437,13 @@ button:active {
 }
 
 .rec-title {
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   font-weight: 600;
-  line-height: 1.3;
+  line-height: 1.35;
 }
 
 .rec-sub {
-  font-size: 0.8rem;
-  line-height: 1.35;
+  font-size: 0.84rem;
+  line-height: 1.4;
   color: var(--muted);
 }

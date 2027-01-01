@@ -4812,8 +4812,8 @@ document.getElementById('replayIntroBtn').addEventListener('click', () => {
 
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape') return;
-  const openSheets = Array.from(document.querySelectorAll('.sheet.open'));
-  const top = openSheets[openSheets.length - 1];
+  const openOverlays = Array.from(document.querySelectorAll('.overlay.open'));
+  const top = openOverlays[openOverlays.length - 1];
   if (top?.id) closeSheet(top.id);
 });
 

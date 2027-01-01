@@ -2837,7 +2837,7 @@ button:active {
 
 /* Ensure bottom nav never overlaps last feed/task item */
 .main {
-  padding-bottom: 132px;
+  padding-bottom: 156px;
 }
 
 /* Ensure HTML hidden attribute always wins over display:flex/grid (fixes iOS cam-frame bug!) */

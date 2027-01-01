@@ -1549,7 +1549,7 @@ function renderFeed() {
             </article>`;
         })
         .join('')
-    : `<div class="feed-empty-card"><p class="meta">${t('emptyFeed')}</p><button class="solid-btn" type="button" onclick="document.getElementById('openSearchUsersBtn')?.click()">${state.lang === 'id' ? 'Cari teman' : 'Find friends'}</button></div>`) + recHtml;
+    : `<div class="feed-empty-card"><p class="meta">${t('emptyFeed')}</p><div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap"><button class="solid-btn" type="button" onclick="document.getElementById('openCamBtn')?.click()">${state.lang === 'id' ? 'Drop proof' : 'Drop proof'}</button><button class="ghost-btn" type="button" onclick="document.getElementById('openSearchUsersBtn')?.click()">${state.lang === 'id' ? 'Cari teman' : 'Find friends'}</button></div></div>`) + recHtml;
 
   document.querySelectorAll('[data-rec-action]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -1853,7 +1853,7 @@ function renderTasks() {
   if (gcMeta) {
     gcMeta.textContent = gcalConnected
       ? (state.lang === 'id' ? 'Google Calendar terhubung — otomatis sinkron' : 'Google Calendar connected — auto-sync on')
-      : (state.lang === 'id' ? 'Import semua deadline sekali tap (tanpa login ulang)' : 'Import all deadlines in one tap (no warning screen)');
+      : (state.lang === 'id' ? 'Import semua deadline ke kalender sekali tap.' : 'Import all deadlines to your calendar in one tap.');
   }
   if (gcBtn) {
     gcBtn.textContent = gcalConnected
@@ -4808,6 +4808,13 @@ document.getElementById('splashScreen').addEventListener('click', () => {
 document.getElementById('replayIntroBtn').addEventListener('click', () => {
   closeSheet('settingsHubSheet');
   playSplash(true);
+});
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const openSheets = Array.from(document.querySelectorAll('.sheet.open'));
+  const top = openSheets[openSheets.length - 1];
+  if (top?.id) closeSheet(top.id);
 });
 
 renderAll();

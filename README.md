@@ -2,6 +2,8 @@
 
 > show up, show proof.
 
+![showd. app showcase — Today dashboard, 1:1 Dual Cam Proof, and AI Auto-Split](./assets/showd-showcase.jpg)
+
 A mobile-first student web app (PWA) for group projects, AI auto-splitting, anti-deadliner scheduling, 1:1 Dual Cam proof check-ins, and staying accountable with friends.
 
 **Live app:** https://showdapp.vercel.app/  

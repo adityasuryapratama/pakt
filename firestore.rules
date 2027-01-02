@@ -4,18 +4,30 @@ rules_version = '2';
 // Assumed Data Model (showd. Web App)
 // ===============================================================
 //
-// Collection: /users/{uid}
+// Collection: /users/{uid} (PRIVATE - owner-only read/write)
 // Document ID: Firebase Auth UID
 // Fields:
 //   - displayName: string (optional, <= 80 chars)
 //   - handle: string (optional, <= 50 chars)
-//   - email: string (optional, <= 254 chars)
+//   - email: string (optional, <= 254 chars) - PII
 //   - avatar: map or null (optional) - avatar config / photo data
 //   - bio: string (optional, <= 500 chars)
 //   - defaultPrivacy: string (optional, in ['public', 'followers', 'private'])
 //   - followersCount: number (optional, >= 0)
 //   - followingCount: number (optional, >= 0)
-//   - state: map (optional) - synced client application state
+//   - state: map (optional) - synced private client application state
+//   - updatedAt: timestamp (optional)
+//
+// Collection: /users_public/{uid} (PUBLIC DIRECTORY - authenticated read, NO email/state)
+// Document ID: Firebase Auth UID
+// Fields:
+//   - displayName: string (optional, <= 80 chars)
+//   - handle: string (optional, <= 50 chars)
+//   - avatar: map or null (optional) - avatar config / photo data
+//   - bio: string (optional, <= 500 chars)
+//   - defaultPrivacy: string (optional, in ['public', 'followers', 'private'])
+//   - followersCount: number (optional, >= 0)
+//   - followingCount: number (optional, >= 0)
 //   - updatedAt: timestamp (optional)
 //
 // Subcollection: /users/{uid}/notifications/{notifId}
@@ -167,6 +179,22 @@ service cloud.firestore {
         isOptionalTimestamp(data, 'updatedAt');
     }
 
+    function isValidPublicUser(data) {
+      return data.keys().hasOnly([
+          'displayName', 'handle', 'avatar', 'bio',
+          'defaultPrivacy', 'followersCount', 'followingCount',
+          'updatedAt'
+        ]) &&
+        isOptionalString(data, 'displayName', 80) &&
+        isOptionalString(data, 'handle', 50) &&
+        isOptionalMapOrNull(data, 'avatar') &&
+        isOptionalString(data, 'bio', 500) &&
+        (!('defaultPrivacy' in data) || data.defaultPrivacy in ['public', 'followers', 'private']) &&
+        isOptionalNonNegNumber(data, 'followersCount') &&
+        isOptionalNonNegNumber(data, 'followingCount') &&
+        isOptionalTimestamp(data, 'updatedAt');
+    }
+
     function isValidNotification(data) {
       return data.keys().hasAll(['type', 'text', 'fromUid', 'resolved']) &&
         data.keys().hasOnly([
@@ -291,13 +319,10 @@ service cloud.firestore {
     }
 
     // ===============================================================
-    // /users/{uid}
+    // /users/{uid} (Private - owner-only to protect email & state)
     // ===============================================================
-    // Read allowed for signed-in users so the live user directory query
-    // (db.collection('users').limit(60)) works. See trade-off note regarding
-    // splitting email/state into a private subcollection/collection.
     match /users/{uid} {
-      allow read: if isAuthenticated();
+      allow read: if isOwner(uid);
       allow create: if isOwner(uid) && isValidUser(request.resource.data);
       allow update: if isOwner(uid) && isValidUser(request.resource.data);
       allow delete: if isOwner(uid);
@@ -333,11 +358,27 @@ service cloud.firestore {
     }
 
     // ===============================================================
+    // /users_public/{uid} (Public directory - NO email, NO state)
+    // ===============================================================
+    match /users_public/{uid} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(uid) && isValidPublicUser(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // ===============================================================
     // /posts/{postId}
     // ===============================================================
+    // NOTE: Because rules cannot evaluate non-indexed follower existence
+    // across arbitrary unbounded queries, client queries on /posts must
+    // filter by visibility == 'public' or authorUid == uid.
     match /posts/{postId} {
-      allow read: if isAuthenticated() &&
-        (resource.data.visibility != 'private' || resource.data.authorUid == request.auth.uid);
+      allow read: if isAuthenticated() && (
+        resource.data.visibility == 'public' ||
+        resource.data.authorUid == request.auth.uid ||
+        (resource.data.visibility == 'followers' &&
+          exists(/databases/$(database)/documents/users/$(resource.data.authorUid)/followers/$(request.auth.uid)))
+      );
 
       allow create: if isAuthenticated() &&
         request.resource.data.authorUid == request.auth.uid &&

@@ -61,6 +61,16 @@
     }
   }
 
+  function logCloudError(ctx, err, notify = false) {
+    console.warn(`[showd cloud] ${ctx}:`, err?.code || err?.message || err);
+    if (notify) {
+      const msg = err?.code === 'permission-denied'
+        ? 'Permission denied — please sign in again'
+        : 'Sync failed — check your connection';
+      toastSafe(msg);
+    }
+  }
+
   function pushStateNow(st) {
     if (!db || !currentUid || !st) return;
     try {
@@ -72,22 +82,27 @@
       if (me.avatar?.rawPhoto && me.avatar.rawPhoto.length > 120000) {
         me.avatar = { ...me.avatar, rawPhoto: null };
       }
-      db.collection('users').doc(currentUid).set(
-        {
-          displayName: me.name || auth.currentUser?.displayName || '',
-          handle: me.handle || '',
-          email: auth.currentUser?.email || clean.accountEmail || '',
-          avatar: me.avatar || null,
-          bio: clean.bio || '',
-          defaultPrivacy: clean.defaultPrivacy || 'public',
-          followersCount: clean.followersCount || 0,
-          followingCount: (clean.members || []).filter((m) => m.id !== clean.userId && m.following).length,
-          state: clean,
-          updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-        },
+      const publicProfile = {
+        displayName: me.name || auth.currentUser?.displayName || '',
+        handle: me.handle || '',
+        avatar: me.avatar || null,
+        bio: clean.bio || '',
+        defaultPrivacy: clean.defaultPrivacy || 'public',
+        followersCount: clean.followersCount || 0,
+        followingCount: (clean.members || []).filter((m) => m.id !== clean.userId && m.following).length,
+        updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      };
+      const batch = db.batch();
+      batch.set(
+        db.collection('users').doc(currentUid),
+        { ...publicProfile, email: auth.currentUser?.email || clean.accountEmail || '', state: clean },
         { merge: true }
-      ).catch(() => {});
-    } catch {}
+      );
+      batch.set(db.collection('users_public').doc(currentUid), publicProfile, { merge: true });
+      batch.commit().catch((err) => logCloudError('pushStateNow', err));
+    } catch (err) {
+      logCloudError('pushStateNow.serialize', err);
+    }
   }
 
   function schedulePush(st) {
@@ -170,77 +185,89 @@
       );
     } catch {}
 
-    // 4. Shared Public/Followers Posts Feed across ALL users!
+    // 4. Shared Public Posts Feed + Own Posts (avoids Firestore rule-filter errors on private/followers docs)
+    const mergeSharedPosts = (() => {
+      let publicList = [];
+      let ownList = [];
+      function mapDoc(doc) {
+        const d = doc.data();
+        const isMine = d.authorUid === uid;
+        if (!isMine && d.authorUid && !state.members.some((m) => m.id === d.authorUid)) {
+          state.members.push({
+            id: d.authorUid,
+            name: d.authorName || 'Friend',
+            handle: d.authorHandle || '@friend',
+            following: false,
+            avatar: d.authorAvatar || { style: 'adventurer', seed: d.authorName || 'pakt', bg: '#EFECE4' },
+          });
+        }
+        return {
+          id: doc.id,
+          authorId: isMine ? state.userId : d.authorUid,
+          groupId: d.groupId || null,
+          taskTitle: d.taskTitle || 'Update',
+          caption: d.caption || '',
+          imageData: d.imageData || null,
+          link: d.link || '',
+          createdAtMs: d.createdAtMs || (d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : null),
+          timeLabel: d.timeLabel || '',
+          month: d.month || 'Dec 2026',
+          visibility: d.visibility || 'public',
+          song: d.song || null,
+          taggedIds: d.taggedIds || [],
+          likes: Array.isArray(d.likedBy) ? d.likedBy.length : (d.likes || 0),
+          liked: Array.isArray(d.likedBy) ? d.likedBy.includes(uid) : !!d.liked,
+          reposts: Array.isArray(d.repostedBy) ? d.repostedBy.length : (d.reposts || 0),
+          reposted: Array.isArray(d.repostedBy) ? d.repostedBy.includes(uid) : false,
+          viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy : [],
+          comments: d.comments || [],
+          _shared: true,
+        };
+      }
+      function commit() {
+        if (typeof state === 'undefined') return;
+        const byId = new Map();
+        [...publicList, ...ownList].forEach((p) => byId.set(p.id, p));
+        const sharedPosts = Array.from(byId.values())
+          .sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0));
+        const localOnly = (state.posts || []).filter((p) => !p._shared && !byId.has(p.id) && p.authorId === state.userId);
+        state.posts = [...localOnly, ...sharedPosts];
+        if (typeof renderHeader === 'function') renderHeader();
+        if (typeof renderFeed === 'function') renderFeed();
+        if (typeof renderYou === 'function') renderYou();
+      }
+      return {
+        setPublic: (snap) => { const arr = []; snap.forEach((doc) => arr.push(mapDoc(doc))); publicList = arr; commit(); },
+        setOwn: (snap) => { const arr = []; snap.forEach((doc) => arr.push(mapDoc(doc))); ownList = arr; commit(); },
+      };
+    })();
     try {
       unsubs.push(
         db.collection('posts')
-          .where('visibility', 'in', ['public', 'followers'])
+          .where('visibility', '==', 'public')
           .orderBy('createdAt', 'desc').limit(40)
-          .onSnapshot((snap) => {
-            if (typeof state === 'undefined') return;
-            const sharedPosts = [];
-            snap.forEach((doc) => {
-              const d = doc.data();
-              const isMine = d.authorUid === uid;
-              // Skip other people's private posts
-              if (d.visibility === 'private' && !isMine) return;
-              // Ensure author exists in members so avatar & name render cleanly!
-              if (!isMine && d.authorUid && !state.members.some((m) => m.id === d.authorUid)) {
-                state.members.push({
-                  id: d.authorUid,
-                  name: d.authorName || 'Friend',
-                  handle: d.authorHandle || '@friend',
-                  following: false,
-                  avatar: d.authorAvatar || { style: 'adventurer', seed: d.authorName || 'pakt', bg: '#EFECE4' },
-                });
-              }
-              sharedPosts.push({
-                id: doc.id,
-                authorId: isMine ? state.userId : d.authorUid,
-                groupId: d.groupId || null,
-                taskTitle: d.taskTitle || 'Update',
-                caption: d.caption || '',
-                imageData: d.imageData || null,
-                link: d.link || '',
-                createdAtMs: d.createdAtMs || (d.createdAt && typeof d.createdAt.toMillis === 'function' ? d.createdAt.toMillis() : null),
-                timeLabel: d.timeLabel || '',
-                month: d.month || 'Dec 2026',
-                visibility: d.visibility || 'public',
-                song: d.song || null,
-                taggedIds: d.taggedIds || [],
-                likes: Array.isArray(d.likedBy) ? d.likedBy.length : (d.likes || 0),
-                liked: Array.isArray(d.likedBy) ? d.likedBy.includes(uid) : !!d.liked,
-                reposts: Array.isArray(d.repostedBy) ? d.repostedBy.length : (d.reposts || 0),
-                reposted: Array.isArray(d.repostedBy) ? d.repostedBy.includes(uid) : false,
-                viewedBy: Array.isArray(d.viewedBy) ? d.viewedBy : [],
-                comments: d.comments || [],
-                _shared: true,
-              });
-            });
-
-            // Merge shared posts with any local-only private posts without duplicating
-            const seen = new Set(sharedPosts.map((p) => p.id));
-            const localOnly = (state.posts || []).filter((p) => !p._shared && !seen.has(p.id) && p.authorId === state.userId);
-            state.posts = [...localOnly, ...sharedPosts];
-            if (typeof renderHeader === 'function') renderHeader();
-            if (typeof renderFeed === 'function') renderFeed();
-            if (typeof renderYou === 'function') renderYou();
-          }, () => {})
+          .onSnapshot(mergeSharedPosts.setPublic, (err) => logCloudError('posts.public', err))
       );
-    } catch {}
-    // 5. Real-time Users Directory so avatars, names & counts ALWAYS match live everywhere!
+      unsubs.push(
+        db.collection('posts')
+          .where('authorUid', '==', uid)
+          .orderBy('createdAt', 'desc').limit(40)
+          .onSnapshot(mergeSharedPosts.setOwn, (err) => logCloudError('posts.own', err))
+      );
+    } catch (err) { logCloudError('posts.subscribe', err); }
+    // 5. Real-time Public Users Directory (never exposes email or private state)
     try {
       unsubs.push(
-        db.collection('users').limit(60)
+        db.collection('users_public').limit(60)
           .onSnapshot((snap) => {
             if (typeof state === 'undefined') return;
             snap.forEach((doc) => {
               if (doc.id === uid) return;
               const d = doc.data();
-              const name = d.displayName || d.state?.members?.[0]?.name || '';
+              const name = d.displayName || '';
               if (!name) return;
               const existing = state.members.find((m) => m.id === doc.id);
-              const liveAvatar = d.avatar || d.state?.members?.[0]?.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' };
+              const liveAvatar = d.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' };
               if (existing) {
                 existing.name = name;
                 existing.handle = d.handle || existing.handle;
@@ -265,9 +292,9 @@
             });
             if (typeof renderFeed === 'function') renderFeed();
             if (typeof renderGroups === 'function') renderGroups();
-          }, () => {})
+          }, (err) => logCloudError('users_public.listen', err))
       );
-    } catch {}
+    } catch (err) { logCloudError('users_public.subscribe', err); }
 
     // 6. Real-time Shared Groups listener (auto-receives invites & live deletions!)
     try {
@@ -327,38 +354,44 @@
   function followUser(targetMember, meMember) {
     if (!db || !currentUid || !targetMember?.id || targetMember.id === 'u_me') return;
     const tid = targetMember.id;
-    db.collection('users').doc(currentUid).collection('following').doc(tid).set({
+    const batch = db.batch();
+    batch.set(db.collection('users').doc(currentUid).collection('following').doc(tid), {
       name: targetMember.name || 'Friend',
       handle: targetMember.handle || '',
       avatar: targetMember.avatar || null,
       at: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
-    db.collection('users').doc(tid).collection('followers').doc(currentUid).set({
+    });
+    batch.set(db.collection('users').doc(tid).collection('followers').doc(currentUid), {
       name: meMember?.name || 'Friend',
       handle: meMember?.handle || '',
       avatar: meMember?.avatar || null,
       at: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
+    });
+    batch.commit().catch((err) => logCloudError('followUser', err, true));
   }
 
   function unfollowUser(targetUid) {
     if (!db || !currentUid || !targetUid || targetUid === 'u_me') return;
-    db.collection('users').doc(currentUid).collection('following').doc(targetUid).delete().catch(() => {});
-    db.collection('users').doc(targetUid).collection('followers').doc(currentUid).delete().catch(() => {});
+    const batch = db.batch();
+    batch.delete(db.collection('users').doc(currentUid).collection('following').doc(targetUid));
+    batch.delete(db.collection('users').doc(targetUid).collection('followers').doc(currentUid));
+    batch.commit().catch((err) => logCloudError('unfollowUser', err, true));
   }
 
   function acceptFollower(fromUid, fromName) {
     if (!db || !currentUid || !fromUid) return;
-    db.collection('users').doc(currentUid).collection('followers').doc(fromUid).set({
+    const batch = db.batch();
+    batch.set(db.collection('users').doc(currentUid).collection('followers').doc(fromUid), {
       name: fromName || 'Friend',
       at: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
-    db.collection('users').doc(fromUid).collection('following').doc(currentUid).set({
+    });
+    batch.set(db.collection('users').doc(fromUid).collection('following').doc(currentUid), {
       name: getMe()?.name || 'Friend',
       handle: getMe()?.handle || '',
       avatar: getMe()?.avatar || null,
       at: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
+    });
+    batch.commit().catch((err) => logCloudError('acceptFollower', err, true));
   }
 
   async function publishPost(post, meMember) {
@@ -451,15 +484,15 @@
   function updateSharedPost(postId, patch) {
     if (!db || !currentUid || !postId || !patch) return;
     if (patch.visibility === 'private') {
-      db.collection('posts').doc(postId).delete().catch(() => {});
+      db.collection('posts').doc(postId).delete().catch((err) => logCloudError('updateSharedPost.deletePrivate', err, true));
       return;
     }
-    db.collection('posts').doc(postId).set(patch, { merge: true }).catch(() => {});
+    db.collection('posts').doc(postId).set(patch, { merge: true }).catch((err) => logCloudError('updateSharedPost', err, true));
   }
 
   function deleteSharedPost(postId) {
     if (!db || !currentUid || !postId) return;
-    db.collection('posts').doc(postId).delete().catch(() => {});
+    db.collection('posts').doc(postId).delete().catch((err) => logCloudError('deleteSharedPost', err, true));
   }
 
   async function applySignedInUser(user) {

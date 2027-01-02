@@ -404,6 +404,16 @@
       });
   }
 
+  function declineFollowRequest(fromUid) {
+    if (!db || !currentUid || !fromUid) return Promise.resolve(false);
+    return db.collection('users').doc(currentUid).collection('follow_requests').doc(fromUid).delete()
+      .then(() => true)
+      .catch((err) => {
+        logCloudError('declineFollowRequest', err, true);
+        return false;
+      });
+  }
+
   function acceptFollower(fromUid, fromName) {
     if (!db || !currentUid || !fromUid) return Promise.resolve(false);
     const batch = db.batch();
@@ -673,41 +683,81 @@
     }, { merge: true }).catch((err) => logCloudError('syncGroup', err, true));
   }
 
-  // Capture ?join=<groupId> immediately so it survives login & onboarding!
+  function generateInviteToken() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+    const arr = new Uint8Array(24);
+    crypto.getRandomValues(arr);
+    return Array.from(arr, (b) => chars[b % chars.length]).join('');
+  }
+
+  async function createGroupInvite(group) {
+    if (!db || !currentUid || !group?.id) return '';
+    const token = generateInviteToken();
+    const expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    try {
+      await db.collection('group_invites').doc(token).set({
+        groupId: group.id,
+        ownerUid: group.ownerUid || currentUid,
+        groupName: String(group.name || 'Group').slice(0, 120),
+        expiresAt,
+        revoked: false,
+        createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+      });
+      return token;
+    } catch (err) {
+      logCloudError('createGroupInvite', err, true);
+      return '';
+    }
+  }
+
+  // Capture ?invite=<token> (or legacy ?join=<groupId>) immediately so it survives login & onboarding
   const PENDING_JOIN_KEY = 'pakt_pending_join';
-  const initJoinParam = new URLSearchParams(window.location.search).get('join');
-  if (initJoinParam) {
-    localStorage.setItem(PENDING_JOIN_KEY, initJoinParam);
-    // Show welcoming note right on the Login screen if not signed in
+  const initParams = new URLSearchParams(window.location.search);
+  const initInviteParam = initParams.get('invite');
+  if (initInviteParam) {
+    localStorage.setItem(PENDING_JOIN_KEY, initInviteParam);
     const tagline = document.querySelector('.auth-brand .meta');
     if (tagline) tagline.textContent = "You're invited to a group on showd. Sign in to join!";
+  } else if (initParams.get('join')) {
+    const tagline = document.querySelector('.auth-brand .meta');
+    if (tagline) tagline.textContent = 'Ask the group owner for a fresh invite link.';
   }
 
   async function tryJoinFromUrl() {
     const params = new URLSearchParams(window.location.search);
-    const joinId = params.get('join') || localStorage.getItem(PENDING_JOIN_KEY);
-    if (!joinId || !db || !currentUid) return;
+    const token = params.get('invite') || localStorage.getItem(PENDING_JOIN_KEY);
+    if (!token || !db || !currentUid) return;
     try {
-      const snap = await db.collection('groups').doc(joinId).get();
-      if (!snap.exists) {
+      const invSnap = await db.collection('group_invites').doc(token).get();
+      if (!invSnap.exists) {
         localStorage.removeItem(PENDING_JOIN_KEY);
+        toastSafe('Invite link is invalid or expired');
         return;
       }
-      const g = snap.data();
+      const inv = invSnap.data();
+      const expMs = inv.expiresAt && typeof inv.expiresAt.toMillis === 'function' ? inv.expiresAt.toMillis() : 0;
+      if (inv.revoked || (expMs && expMs <= Date.now())) {
+        localStorage.removeItem(PENDING_JOIN_KEY);
+        toastSafe('This invite link has expired or been revoked');
+        return;
+      }
+      const joinId = inv.groupId;
       await db.collection('groups').doc(joinId).set({
         memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
+        lastInviteToken: token,
       }, { merge: true });
       localStorage.removeItem(PENDING_JOIN_KEY);
-      if (typeof state !== 'undefined' && !state.groups.some((x) => x.id === joinId)) {
-        state.groups.push({ ...g, id: joinId });
+      if (typeof state !== 'undefined') {
         state.activeGroupId = joinId;
         state.activeTab = 'groups';
         save();
         renderAll();
       }
-      toastSafe(`Joined "${g.name}"!`);
+      toastSafe(`Joined "${inv.groupName || 'group'}"!`);
       window.history.replaceState({}, document.title, window.location.pathname);
-    } catch {}
+    } catch (err) {
+      logCloudError('tryJoinFromUrl', err, true);
+    }
   }
 
   async function deleteGroup(group) {
@@ -834,8 +884,10 @@
     followUser,
     requestFollow,
     cancelFollowRequest,
+    declineFollowRequest,
     unfollowUser,
     acceptFollower,
+    createGroupInvite,
     publishPost,
     toggleSharedLike,
     addSharedComment,

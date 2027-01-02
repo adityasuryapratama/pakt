@@ -2554,32 +2554,42 @@ document.addEventListener('click', (e) => {
   const accReq = e.target.closest('[data-accept-req]');
   if (accReq) {
     const n = state.notifications.find((x) => x.id === accReq.dataset.acceptReq);
-    if (n) {
-      n.resolved = true;
-      n.text = `${n.fromName || 'Someone'} is now following you.`;
-      state.followersCount = (state.followersCount || 0) + 1;
-      if (window.paktFirebase?.resolveNotif) window.paktFirebase.resolveNotif(n.id);
-      if (window.paktFirebase?.acceptFollower && accReq.dataset.fromUid) {
-        window.paktFirebase.acceptFollower(accReq.dataset.fromUid, n.fromName);
-      }
-      if (window.paktFirebase?.sendNotif && accReq.dataset.fromUid) {
-        window.paktFirebase.sendNotif(accReq.dataset.fromUid, {
-          type: 'follow_accepted',
-          text: `${getMe().name || 'Someone'} accepted your follow request.`,
-          fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
-          fromName: getMe().name || '',
-        });
-      }
-      save();
-      renderHeader();
-      openNotifSheet();
-      toast(state.lang === 'id' ? 'Permintaan diterima' : 'Follow request accepted');
+    if (n && accReq.dataset.fromUid) {
+      (async () => {
+        const ok = window.paktFirebase?.acceptFollower
+          ? await window.paktFirebase.acceptFollower(accReq.dataset.fromUid, n.fromName)
+          : true;
+        if (!ok) return;
+        n.resolved = true;
+        n.text = `${n.fromName || 'Someone'} is now following you.`;
+        state.followersCount = (state.followersCount || 0) + 1;
+        if (window.paktFirebase?.resolveNotif) window.paktFirebase.resolveNotif(n.id);
+        if (window.paktFirebase?.sendNotif) {
+          window.paktFirebase.sendNotif(accReq.dataset.fromUid, {
+            type: 'follow_accepted',
+            text: `${getMe().name || 'Someone'} accepted your follow request.`,
+            fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+            fromName: getMe().name || '',
+          });
+        }
+        save();
+        renderHeader();
+        openNotifSheet();
+        toast(state.lang === 'id' ? 'Permintaan diterima' : 'Follow request accepted');
+      })();
     }
     return;
   }
 
   const decReq = e.target.closest('[data-decline-req]');
   if (decReq) {
+    const n = state.notifications.find((x) => x.id === decReq.dataset.declineReq);
+    if (n?.fromUid && window.paktFirebase?.declineFollowRequest) {
+      window.paktFirebase.declineFollowRequest(n.fromUid);
+    }
+    if (n?.id && window.paktFirebase?.resolveNotif) {
+      window.paktFirebase.resolveNotif(n.id);
+    }
     state.notifications = state.notifications.filter((x) => x.id !== decReq.dataset.declineReq);
     save();
     renderHeader();
@@ -2613,16 +2623,27 @@ document.addEventListener('click', (e) => {
     const isPrivateAcct = m.privacy === 'private';
     if (!m.following && !m.requested) {
       if (isPrivateAcct) {
-        m.requested = true;
-        if (window.paktFirebase?.sendNotif) {
-          window.paktFirebase.sendNotif(m.id, {
-            type: 'follow_request',
-            text: `${getMe().name || 'Someone'} (${getMe().handle || '@me'}) requested to follow you.`,
-            fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
-            fromName: getMe().name || '',
-          });
-        }
-        toast(state.lang === 'id' ? `Permintaan follow dikirim ke ${m.name}` : `Requested to follow ${m.name}`);
+        (async () => {
+          const ok = window.paktFirebase?.requestFollow
+            ? await window.paktFirebase.requestFollow(m, getMe())
+            : true;
+          if (!ok) return;
+          m.requested = true;
+          if (window.paktFirebase?.sendNotif) {
+            window.paktFirebase.sendNotif(m.id, {
+              type: 'follow_request',
+              text: `${getMe().name || 'Someone'} (${getMe().handle || '@me'}) requested to follow you.`,
+              fromUid: window.paktFirebase.auth?.currentUser?.uid || '',
+              fromName: getMe().name || '',
+            });
+          }
+          save();
+          renderHeader();
+          renderFeed();
+          if (document.getElementById('userProfileSheet').classList.contains('open') && viewingProfileUserId) openUserProfile(viewingProfileUserId);
+          toast(state.lang === 'id' ? `Permintaan follow dikirim ke ${m.name}` : `Requested to follow ${m.name}`);
+        })();
+        return;
       } else {
         m.following = true;
         if (window.paktFirebase?.followUser) window.paktFirebase.followUser(m, getMe());
@@ -2636,6 +2657,9 @@ document.addEventListener('click', (e) => {
         }
         toast(state.lang === 'id' ? `Mengikuti ${m.name}` : `Following ${m.name}`);
       }
+    } else if (m.requested && !m.following) {
+      m.requested = false;
+      if (window.paktFirebase?.cancelFollowRequest) window.paktFirebase.cancelFollowRequest(m.id);
     } else {
       m.following = false;
       m.requested = false;
@@ -3925,19 +3949,22 @@ document.addEventListener('click', (e) => {
   renderInviteFriends();
 });
 
-document.getElementById('openInviteBtn').addEventListener('click', () => {
+document.getElementById('openInviteBtn').addEventListener('click', async () => {
   const g = getGroup();
   if (!g) return toast(state.lang === 'id' ? 'Buat grup dulu ya!' : 'Create a group first');
-  // Real working invite URL on Vercel!
-  const url = `${window.location.origin}/?join=${encodeURIComponent(g.id)}`;
   if (window.paktFirebase?.syncGroup) window.paktFirebase.syncGroup(g);
-  document.getElementById('inviteUrlText').textContent = url;
+  document.getElementById('inviteUrlText').textContent = state.lang === 'id' ? 'Membuat link undangan…' : 'Creating invite link…';
+  document.getElementById('inviteSheet').classList.add('open');
+  renderInviteFriends();
+  const token = window.paktFirebase?.createGroupInvite ? await window.paktFirebase.createGroupInvite(g) : '';
+  const url = token
+    ? `${window.location.origin}/?invite=${encodeURIComponent(token)}`
+    : `${window.location.origin}/?invite=`;
+  document.getElementById('inviteUrlText').textContent = token ? url : (state.lang === 'id' ? 'Gagal membuat link (pastikan kamu owner grup)' : 'Could not create invite (owner only)');
   const msg = state.lang === 'id'
     ? `Yuk gabung grup "${g.name}" (${g.course}) di showd. buat bagi tugas & cek progres bareng:\n${url}`
     : `Join our "${g.name}" (${g.course}) group on showd. to split tasks & track progress:\n${url}`;
-  document.getElementById('shareWaBtn').href = `https://wa.me/?text=${encodeURIComponent(msg)}`;
-  renderInviteFriends();
-  document.getElementById('inviteSheet').classList.add('open');
+  document.getElementById('shareWaBtn').href = token ? `https://wa.me/?text=${encodeURIComponent(msg)}` : '#';
 });
 
 document.getElementById('copyInviteBtn').addEventListener('click', async () => {

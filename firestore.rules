@@ -339,15 +339,46 @@ service cloud.firestore {
         isOptionalString(data, 'id', 128) &&
         isOptionalString(data, 'name', 120) &&
         isOptionalString(data, 'ownerUid', 128) &&
+        isOptionalString(data, 'lastInviteToken', 128) &&
         isOptionalList(data, 'tasks', 500) &&
         isOptionalTimestamp(data, 'updatedAt');
     }
 
-    function isValidGroupJoin() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds']) &&
+    function isValidGroupInvite(data) {
+      return data.keys().hasAll(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked']) &&
+        data.keys().hasOnly(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked', 'createdAt']) &&
+        data.groupId is string && data.groupId.size() > 0 && data.groupId.size() <= 128 &&
+        data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128 &&
+        data.groupName is string && data.groupName.size() <= 120 &&
+        data.expiresAt is timestamp &&
+        data.revoked is bool &&
+        isOptionalTimestamp(data, 'createdAt');
+    }
+
+    function hasValidGroupInvite(groupId, token) {
+      let invPath = /databases/$(database)/documents/group_invites/$(token);
+      return token is string &&
+        token.size() >= 16 &&
+        token.size() <= 128 &&
+        exists(invPath) &&
+        get(invPath).data.groupId == groupId &&
+        get(invPath).data.revoked == false &&
+        get(invPath).data.expiresAt > request.time;
+    }
+
+    function isValidGroupJoin(groupId) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'lastInviteToken']) &&
         request.resource.data.memberIds is list &&
         request.resource.data.memberIds.size() <= 200 &&
-        onlyAddedSelf(request.resource.data.memberIds, resource.data.memberIds);
+        onlyAddedSelf(request.resource.data.memberIds, resource.data.memberIds) &&
+        ('lastInviteToken' in request.resource.data) &&
+        hasValidGroupInvite(groupId, request.resource.data.lastInviteToken);
+    }
+
+    function isAuthenticNotification(targetUid, data) {
+      return (data.type != 'follow_request' || exists(/databases/$(database)/documents/users/$(targetUid)/follow_requests/$(request.auth.uid))) &&
+        (data.type != 'follow' || exists(/databases/$(database)/documents/users/$(targetUid)/followers/$(request.auth.uid))) &&
+        (data.type != 'follow_accepted' || exists(/databases/$(database)/documents/users/$(request.auth.uid)/followers/$(targetUid)));
     }
 
     // ===============================================================
@@ -373,7 +404,8 @@ service cloud.firestore {
         allow create: if isAuthenticated() &&
           request.resource.data.fromUid == request.auth.uid &&
           request.resource.data.resolved == false &&
-          isValidNotification(request.resource.data);
+          isValidNotification(request.resource.data) &&
+          isAuthenticNotification(uid, request.resource.data);
         allow update: if isOwner(uid) &&
           isValidNotification(request.resource.data) &&
           areImmutableFieldsUnchanged(['type', 'text', 'fromUid', 'fromName', 'timeLabel', 'createdAt']);
@@ -455,9 +487,8 @@ service cloud.firestore {
     // /groups/{groupId}
     // ===============================================================
     match /groups/{groupId} {
-      // Allow get for invite-link joining (?join=<groupId>),
-      // but restrict list strictly to groups where the user is a member.
-      allow get: if isAuthenticated();
+      // Restrict both get and list strictly to groups where the user is a member.
+      allow get: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
       allow list: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
 
       allow create: if isAuthenticated() &&
@@ -477,13 +508,32 @@ service cloud.firestore {
           isValidGroup(request.resource.data) &&
           (request.resource.data.memberIds == resource.data.memberIds ||
             (request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())))) ||
-        (isValidGroupJoin() && isValidGroup(request.resource.data))
+        (isValidGroupJoin(groupId) && isValidGroup(request.resource.data))
       );
 
       allow delete: if isAuthenticated() && (
         resource.data.ownerUid == request.auth.uid ||
         (!('ownerUid' in resource.data) && request.auth.uid in resource.data.memberIds)
       );
+    }
+
+    // ===============================================================
+    // /group_invites/{token}
+    // ===============================================================
+    match /group_invites/{token} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+        token.size() >= 16 &&
+        request.resource.data.ownerUid == request.auth.uid &&
+        request.resource.data.revoked == false &&
+        request.resource.data.expiresAt > request.time &&
+        isValidGroupInvite(request.resource.data) &&
+        get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.ownerUid == request.auth.uid;
+      allow update: if isAuthenticated() &&
+        resource.data.ownerUid == request.auth.uid &&
+        areImmutableFieldsUnchanged(['groupId', 'ownerUid', 'createdAt']) &&
+        isValidGroupInvite(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
     }
   }
 }

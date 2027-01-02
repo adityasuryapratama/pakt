@@ -35,7 +35,8 @@
   /* Compress any phone photo cleanly (~40-80KB) so it ALWAYS saves in Firestore & displays in feeds/profiles! */
   function compressForCloud(dataUrl, maxDim = 640, quality = 0.68) {
     return new Promise((resolve) => {
-      if (!dataUrl || !dataUrl.startsWith('data:image')) return resolve(dataUrl || null);
+      if (!dataUrl || typeof dataUrl !== 'string') return resolve(null);
+      if (!/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(dataUrl)) return resolve(null);
       const img = new Image();
       img.onload = () => {
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
@@ -343,13 +344,13 @@
       timeLabel: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hour12: false }),
       resolved: false,
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
+    }).catch((err) => logCloudError('sendNotif', err));
   }
 
   function resolveNotif(notifId) {
     if (!db || !currentUid || !notifId) return;
     db.collection('users').doc(currentUid).collection('notifications').doc(notifId)
-      .set({ resolved: true }, { merge: true }).catch(() => {});
+      .set({ resolved: true }, { merge: true }).catch((err) => logCloudError('resolveNotif', err));
   }
 
   function followUser(targetMember, meMember) {

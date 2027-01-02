@@ -67,3 +67,20 @@ test('renderUserSearchResults queries users_public instead of private users', ()
   assert.equal(snippet.includes(".collection('users_public')"), true);
   assert.equal(snippet.includes(".collection('users')"), false);
 });
+
+test('app.js has no remaining UTC toISOString().slice(0, 10) date shifts', () => {
+  assert.equal(/toISOString\(\)\.slice\(0,\s*10\)/.test(appJs), false);
+});
+
+test('no raw img.src = post.imageData sink remains in app.js', () => {
+  assert.equal(/img\.src\s*=\s*post\.imageData/.test(appJs), false);
+});
+
+test('vercel.json includes hardened CSP header', () => {
+  const vercelCfg = JSON.parse(fs.readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  const headers = vercelCfg.headers?.[0]?.headers || [];
+  const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value || '';
+  assert.equal(csp.includes("frame-ancestors 'none'"), true);
+  assert.equal(csp.includes("object-src 'none'"), true);
+  assert.equal(csp.includes("base-uri 'self'"), true);
+});

@@ -1564,7 +1564,7 @@ function renderFeed() {
                 ${a.id !== state.userId ? `<button class="follow-btn ${a.following ? 'on' : ''}" data-follow="${a.id}" type="button">${a.following ? t('followingBtn') : t('follow')}</button>` : `<button class="post-more-btn" data-edit-post="${p.id}" type="button" aria-label="Edit or delete post">⋯</button>`}
               </div>
               ${media}
-              ${p.imageData ? `<p class="entry-caption">${esc(p.caption)}</p>` : ''}
+              ${safeImg ? `<p class="entry-caption">${esc(p.caption)}</p>` : ''}
               ${songHtml}
               ${tagsHtml}
               ${(() => { const lk = safeUrl(p.link); return lk ? `<a class="entry-link" href="${esc(lk)}" target="_blank" rel="noopener noreferrer">↗ ${esc(lk.replace(/^https?:\/\//, '').split('/')[0])}</a>` : ''; })()}
@@ -1619,8 +1619,8 @@ function paceGroupTasks(g, force = false) {
   if (!force && rawEndMs - startMs < 2 * 86400000) return false;
   const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
   const spread = (idx, count, fromMs, toMs) => {
-    if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
-    return new Date(fromMs + Math.round(((toMs - fromMs) * idx) / (count - 1))).toISOString().slice(0, 10);
+    if (count <= 1 || toMs <= fromMs) return localDateIso(new Date(toMs));
+    return localDateIso(new Date(fromMs + Math.round(((toMs - fromMs) * idx) / (count - 1))));
   };
   const total = g.tasks.length;
   g.tasks.forEach((tk, i) => {
@@ -3234,9 +3234,9 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
       const totalTasks = data.tasks.length;
       const validIsoDate = (d) => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.trim()) ? d.trim() : '';
       const spreadDate = (idx, count, fromMs, toMs) => {
-        if (count <= 1 || toMs <= fromMs) return new Date(toMs).toISOString().slice(0, 10);
+        if (count <= 1 || toMs <= fromMs) return localDateIso(new Date(toMs));
         const ratio = idx / (count - 1);
-        return new Date(fromMs + Math.round((toMs - fromMs) * ratio)).toISOString().slice(0, 10);
+        return localDateIso(new Date(fromMs + Math.round((toMs - fromMs) * ratio)));
       };
 
       pendingPlanTasks = data.tasks.map((tk, i) => {
@@ -3470,12 +3470,13 @@ async function sharePostAsBeRealCard(post) {
   const ctx = c.getContext('2d');
 
   let loadedImg = null;
-  if (post.imageData) {
+  const safeCardImg = safeImageSrc(post.imageData);
+  if (safeCardImg) {
     loadedImg = await new Promise((resolve) => {
       const img = new Image();
       img.onload = () => resolve(img);
       img.onerror = () => resolve(null);
-      img.src = post.imageData;
+      img.src = safeCardImg;
     });
   }
 
@@ -4029,8 +4030,8 @@ document.getElementById('autoRescheduleBtn')?.addEventListener('click', () => {
     const rawEndMs = g.due ? new Date(`${String(g.due).slice(0, 10)}T12:00:00`).getTime() : startMs + 7 * 86400000;
     const endMs = rawEndMs - startMs >= 2 * 86400000 ? rawEndMs - 86400000 : Math.max(startMs, rawEndMs);
     const spread = (idx, count) => {
-      if (count <= 1 || endMs <= startMs) return new Date(endMs).toISOString().slice(0, 10);
-      return new Date(startMs + Math.round(((endMs - startMs) * idx) / (count - 1))).toISOString().slice(0, 10);
+      if (count <= 1 || endMs <= startMs) return localDateIso(new Date(endMs));
+      return localDateIso(new Date(startMs + Math.round(((endMs - startMs) * idx) / (count - 1))));
     };
     overdue.forEach((tk, i) => {
       const nextDue = spread(i, overdue.length);

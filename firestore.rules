@@ -167,6 +167,11 @@ service cloud.firestore {
       return added.hasOnly([request.auth.uid]) && removed.size() == 0;
     }
 
+    function isPublicTarget(targetUid) {
+      let pubPath = /databases/$(database)/documents/users_public/$(targetUid);
+      return !exists(pubPath) || !('defaultPrivacy' in get(pubPath).data) || get(pubPath).data.defaultPrivacy != 'private';
+    }
+
     // ===============================================================
     // Domain Validators
     // ===============================================================
@@ -316,6 +321,7 @@ service cloud.firestore {
     function isValidGroup(data) {
       return data.keys().hasAll(['memberIds']) &&
         data.memberIds is list && data.memberIds.size() <= 200 &&
+        data.memberIds.size() == data.memberIds.toSet().size() &&
         isOptionalString(data, 'id', 128) &&
         isOptionalString(data, 'name', 120) &&
         isOptionalString(data, 'ownerUid', 128) &&
@@ -363,16 +369,14 @@ service cloud.firestore {
       // /users/{uid}/followers/{followerUid}
       match /followers/{followerUid} {
         allow read: if isOwner(uid) || isOwner(followerUid);
-        allow create, update: if (isOwner(followerUid) || isOwner(uid)) &&
-          isValidFollowEdge(request.resource.data);
+        allow create, update: if isValidFollowEdge(request.resource.data) && (isOwner(uid) || (isOwner(followerUid) && isPublicTarget(uid)));
         allow delete: if isOwner(followerUid) || isOwner(uid);
       }
 
       // /users/{uid}/following/{targetUid}
       match /following/{targetUid} {
         allow read: if isOwner(uid) || isOwner(targetUid);
-        allow create, update: if (isOwner(uid) || isOwner(targetUid)) &&
-          isValidFollowEdge(request.resource.data);
+        allow create, update: if isValidFollowEdge(request.resource.data) && (isOwner(targetUid) || (isOwner(uid) && isPublicTarget(targetUid)));
         allow delete: if isOwner(uid) || isOwner(targetUid);
       }
     }
@@ -433,7 +437,7 @@ service cloud.firestore {
 
       allow update: if isAuthenticated() && (
         (request.auth.uid in resource.data.memberIds &&
-          (!('ownerUid' in resource.data) || request.resource.data.ownerUid == resource.data.ownerUid) &&
+          (!('ownerUid' in resource.data) || (request.resource.data.ownerUid == resource.data.ownerUid && resource.data.ownerUid in request.resource.data.memberIds)) &&
           isValidGroup(request.resource.data)) ||
         (isValidGroupJoin() && isValidGroup(request.resource.data))
       );

@@ -41,6 +41,14 @@ rules_version = '2';
 //   - resolved: bool (required, false on create)
 //   - createdAt: timestamp (optional)
 //
+// Subcollection: /users/{uid}/follow_requests/{fromUid}
+// Document ID: requester's Firebase Auth UID
+// Fields:
+//   - name: string (optional, <= 80 chars)
+//   - handle: string (optional, <= 50 chars)
+//   - avatar: map or null (optional)
+//   - at: timestamp (optional)
+//
 // Subcollection: /users/{uid}/followers/{followerUid}
 // Document ID: follower's Firebase Auth UID
 // Fields:
@@ -169,7 +177,13 @@ service cloud.firestore {
 
     function isPublicTarget(targetUid) {
       let pubPath = /databases/$(database)/documents/users_public/$(targetUid);
-      return !exists(pubPath) || !('defaultPrivacy' in get(pubPath).data) || get(pubPath).data.defaultPrivacy != 'private';
+      return exists(pubPath) &&
+        ('defaultPrivacy' in get(pubPath).data) &&
+        get(pubPath).data.defaultPrivacy == 'public';
+    }
+
+    function hasPendingFollowRequest(targetUid, requesterUid) {
+      return exists(/databases/$(database)/documents/users/$(targetUid)/follow_requests/$(requesterUid));
     }
 
     // ===============================================================
@@ -366,17 +380,33 @@ service cloud.firestore {
         allow delete: if isOwner(uid);
       }
 
+      // /users/{uid}/follow_requests/{fromUid}
+      match /follow_requests/{fromUid} {
+        allow read: if isOwner(uid) || isOwner(fromUid);
+        allow create: if isOwner(fromUid) && isValidFollowEdge(request.resource.data);
+        allow update: if false;
+        allow delete: if isOwner(uid) || isOwner(fromUid);
+      }
+
       // /users/{uid}/followers/{followerUid}
       match /followers/{followerUid} {
         allow read: if isOwner(uid) || isOwner(followerUid);
-        allow create, update: if isValidFollowEdge(request.resource.data) && (isOwner(uid) || (isOwner(followerUid) && isPublicTarget(uid)));
+        allow create: if isValidFollowEdge(request.resource.data) && (
+          (isOwner(followerUid) && isPublicTarget(uid)) ||
+          (isOwner(uid) && hasPendingFollowRequest(uid, followerUid))
+        );
+        allow update: if false;
         allow delete: if isOwner(followerUid) || isOwner(uid);
       }
 
       // /users/{uid}/following/{targetUid}
       match /following/{targetUid} {
         allow read: if isOwner(uid) || isOwner(targetUid);
-        allow create, update: if isValidFollowEdge(request.resource.data) && (isOwner(targetUid) || (isOwner(uid) && isPublicTarget(targetUid)));
+        allow create: if isValidFollowEdge(request.resource.data) && (
+          (isOwner(uid) && isPublicTarget(targetUid)) ||
+          (isOwner(targetUid) && hasPendingFollowRequest(targetUid, uid))
+        );
+        allow update: if false;
         allow delete: if isOwner(uid) || isOwner(targetUid);
       }
     }
@@ -436,9 +466,17 @@ service cloud.firestore {
         isValidGroup(request.resource.data);
 
       allow update: if isAuthenticated() && (
-        (request.auth.uid in resource.data.memberIds &&
-          (!('ownerUid' in resource.data) || (request.resource.data.ownerUid == resource.data.ownerUid && resource.data.ownerUid in request.resource.data.memberIds)) &&
+        (('ownerUid' in resource.data) &&
+          resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.memberIds.hasAll([resource.data.ownerUid]) &&
           isValidGroup(request.resource.data)) ||
+        (request.auth.uid in resource.data.memberIds &&
+          (!('ownerUid' in resource.data) || resource.data.ownerUid != request.auth.uid) &&
+          !request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerUid', 'name', 'course', 'due', 'targetSize']) &&
+          isValidGroup(request.resource.data) &&
+          (request.resource.data.memberIds == resource.data.memberIds ||
+            (request.resource.data.memberIds.toSet() == resource.data.memberIds.toSet().difference([request.auth.uid].toSet())))) ||
         (isValidGroupJoin() && isValidGroup(request.resource.data))
       );
 

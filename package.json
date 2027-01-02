@@ -5,6 +5,11 @@
   "description": "show up, show proof. — mobile-first student PWA for group projects, AI auto-splitting, and proof check-ins.",
   "scripts": {
     "test": "node --test tests/unit/*.test.js",
+    "test:rules": "firebase emulators:exec --only firestore \"node --test tests/rules/firestore.rules.test.js\"",
     "check": "node --check app.js && node --check firebase-app.js && node --check spotify-app.js && node --check api/split.js && node --check api/lib/validateSplit.js && node --check api/lib/taskAnalytics.js && node --check api/lib/rateLimit.js"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.1"
   }
 }

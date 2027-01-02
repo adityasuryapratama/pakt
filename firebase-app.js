@@ -380,8 +380,32 @@
     batch.commit().catch((err) => logCloudError('unfollowUser', err, true));
   }
 
+  function requestFollow(targetMember, meMember) {
+    if (!db || !currentUid || !targetMember?.id || targetMember.id === 'u_me') return Promise.resolve(false);
+    const tid = targetMember.id;
+    return db.collection('users').doc(tid).collection('follow_requests').doc(currentUid).set({
+      name: meMember?.name || 'Friend',
+      handle: meMember?.handle || '',
+      avatar: meMember?.avatar || null,
+      at: firebase.firestore.FieldValue.serverTimestamp(),
+    }).then(() => true).catch((err) => {
+      logCloudError('requestFollow', err, true);
+      return false;
+    });
+  }
+
+  function cancelFollowRequest(targetUid) {
+    if (!db || !currentUid || !targetUid || targetUid === 'u_me') return Promise.resolve(false);
+    return db.collection('users').doc(targetUid).collection('follow_requests').doc(currentUid).delete()
+      .then(() => true)
+      .catch((err) => {
+        logCloudError('cancelFollowRequest', err, true);
+        return false;
+      });
+  }
+
   function acceptFollower(fromUid, fromName) {
-    if (!db || !currentUid || !fromUid) return;
+    if (!db || !currentUid || !fromUid) return Promise.resolve(false);
     const batch = db.batch();
     batch.set(db.collection('users').doc(currentUid).collection('followers').doc(fromUid), {
       name: fromName || 'Friend',
@@ -393,7 +417,11 @@
       avatar: getMe()?.avatar || null,
       at: firebase.firestore.FieldValue.serverTimestamp(),
     });
-    batch.commit().catch((err) => logCloudError('acceptFollower', err, true));
+    batch.delete(db.collection('users').doc(currentUid).collection('follow_requests').doc(fromUid));
+    return batch.commit().then(() => true).catch((err) => {
+      logCloudError('acceptFollower', err, true);
+      return false;
+    });
   }
 
   async function publishPost(post, meMember) {
@@ -422,7 +450,7 @@
       reposts: 0,
       comments: [],
       createdAt: firebase.firestore.FieldValue.serverTimestamp(),
-    }).catch(() => {});
+    }).catch((err) => logCloudError('publishPost', err, true));
   }
 
   function toggleSharedLike(postId, isNowLiked, postAuthorUid, postCaption) {
@@ -432,7 +460,7 @@
         ? firebase.firestore.FieldValue.arrayUnion(currentUid)
         : firebase.firestore.FieldValue.arrayRemove(currentUid),
       likes: firebase.firestore.FieldValue.increment(isNowLiked ? 1 : -1),
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch((err) => logCloudError('toggleSharedLike', err, true));
     if (isNowLiked && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
       const me = getMe();
       const shortCap = (postCaption || '').slice(0, 38);
@@ -453,7 +481,7 @@
         authorUid: currentUid,
         authorName: getMe()?.name || 'Someone',
       }),
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch((err) => logCloudError('addSharedComment', err, true));
     if (postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
       sendNotif(postAuthorUid, {
         type: 'comment',
@@ -471,7 +499,7 @@
         ? firebase.firestore.FieldValue.arrayUnion(currentUid)
         : firebase.firestore.FieldValue.arrayRemove(currentUid),
       reposts: firebase.firestore.FieldValue.increment(isNowReposted ? 1 : -1),
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch((err) => logCloudError('toggleSharedRepost', err, true));
     if (isNowReposted && postAuthorUid && postAuthorUid !== currentUid && postAuthorUid !== 'u_me') {
       const shortCap = (postCaption || '').slice(0, 38);
       sendNotif(postAuthorUid, {
@@ -642,7 +670,7 @@
       memberIds,
       ownerUid: cleanGroup.ownerUid || currentUid,
       updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch((err) => logCloudError('syncGroup', err, true));
   }
 
   // Capture ?join=<groupId> immediately so it survives login & onboarding!
@@ -795,7 +823,7 @@
     if (!db || !currentUid || !postId) return;
     db.collection('posts').doc(postId).set({
       viewedBy: firebase.firestore.FieldValue.arrayUnion(currentUid),
-    }, { merge: true }).catch(() => {});
+    }, { merge: true }).catch((err) => logCloudError('markPostViewed', err));
   }
 
   window.paktFirebase = {
@@ -804,6 +832,8 @@
     sendNotif,
     resolveNotif,
     followUser,
+    requestFollow,
+    cancelFollowRequest,
     unfollowUser,
     acceptFollower,
     publishPost,

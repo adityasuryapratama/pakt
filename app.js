@@ -658,7 +658,22 @@ function dedupeMemberIds(ids = []) {
 }
 
 function esc(s) {
-  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function safeUrl(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.href;
+  } catch {}
+  return '';
 }
 
 function toast(msg, undoFn = null) {
@@ -1503,8 +1518,11 @@ function renderFeed() {
           const tagsHtml = (p.taggedIds || []).length
             ? `<div class="entry-tags">${p.taggedIds.map((tid) => `<span class="tag-pill">@${esc(getMember(tid).name.toLowerCase())}</span>`).join('')}</div>`
             : '';
+          const songHref = p.song ? safeUrl(p.song.url) : '';
           const songHtml = p.song
-            ? `<a class="song-inline" href="${esc(p.song.url)}" target="_blank" rel="noopener noreferrer"><svg class="sp-logo-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M17.2 10.6c-3-1.8-8-1.9-10.9-1.1-.5.1-.9-.1-1-.6-.1-.5.1-.9.6-1 3.3-1 8.8-.8 12.2 1.2.4.3.6.8.3 1.2-.2.4-.8.5-1.2.3zm-.2 2.7c-.2.4-.7.5-1 .2-2.5-1.5-6.3-2-9.2-1.1-.4.1-.9-.1-1-.5s.1-.9.5-1c3.4-1 7.6-.5 10.4 1.3.4.2.5.7.3 1.1zm-1.1 2.6c-.2.3-.6.4-.9.2-2.2-1.3-4.9-1.6-8.1-.9-.3.1-.7-.1-.8-.4-.1-.3.1-.7.4-.8 3.5-.8 6.5-.5 8.9 1 .3.2.4.6.2.9z" fill="#fff"/></svg>${esc(p.song.title)} · ${esc(p.song.artist)}</a>`
+            ? (songHref
+                ? `<a class="song-inline" href="${esc(songHref)}" target="_blank" rel="noopener noreferrer"><svg class="sp-logo-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M17.2 10.6c-3-1.8-8-1.9-10.9-1.1-.5.1-.9-.1-1-.6-.1-.5.1-.9.6-1 3.3-1 8.8-.8 12.2 1.2.4.3.6.8.3 1.2-.2.4-.8.5-1.2.3zm-.2 2.7c-.2.4-.7.5-1 .2-2.5-1.5-6.3-2-9.2-1.1-.4.1-.9-.1-1-.5s.1-.9.5-1c3.4-1 7.6-.5 10.4 1.3.4.2.5.7.3 1.1zm-1.1 2.6c-.2.3-.6.4-.9.2-2.2-1.3-4.9-1.6-8.1-.9-.3.1-.7-.1-.8-.4-.1-.3.1-.7.4-.8 3.5-.8 6.5-.5 8.9 1 .3.2.4.6.2.9z" fill="#fff"/></svg>${esc(p.song.title)} · ${esc(p.song.artist)}</a>`
+                : `<span class="song-inline"><svg class="sp-logo-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#1DB954"/><path d="M17.2 10.6c-3-1.8-8-1.9-10.9-1.1-.5.1-.9-.1-1-.6-.1-.5.1-.9.6-1 3.3-1 8.8-.8 12.2 1.2.4.3.6.8.3 1.2-.2.4-.8.5-1.2.3zm-.2 2.7c-.2.4-.7.5-1 .2-2.5-1.5-6.3-2-9.2-1.1-.4.1-.9-.1-1-.5s.1-.9.5-1c3.4-1 7.6-.5 10.4 1.3.4.2.5.7.3 1.1zm-1.1 2.6c-.2.3-.6.4-.9.2-2.2-1.3-4.9-1.6-8.1-.9-.3.1-.7-.1-.8-.4-.1-.3.1-.7.4-.8 3.5-.8 6.5-.5 8.9 1 .3.2.4.6.2.9z" fill="#fff"/></svg>${esc(p.song.title)} · ${esc(p.song.artist)}</span>`)
             : '';
           const visMap = { public: t('visPublic'), followers: t('visFollowers'), private: t('visPrivate') };
           const visBadge = p.visibility && p.visibility !== 'public'
@@ -1528,7 +1546,7 @@ function renderFeed() {
               ${p.imageData ? `<p class="entry-caption">${esc(p.caption)}</p>` : ''}
               ${songHtml}
               ${tagsHtml}
-              ${p.link ? `<a class="entry-link" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">↗ ${esc(p.link.replace(/^https?:\/\//, '').split('/')[0])}</a>` : ''}
+              ${(() => { const lk = safeUrl(p.link); return lk ? `<a class="entry-link" href="${esc(lk)}" target="_blank" rel="noopener noreferrer">↗ ${esc(lk.replace(/^https?:\/\//, '').split('/')[0])}</a>` : ''; })()}
               <div class="entry-foot">
                 <button class="act-btn ${p.liked ? 'liked' : ''}" data-like="${p.id}" type="button">
                   <svg viewBox="0 0 24 24" fill="${p.liked ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 21s-7-4.5-9.2-8.7C1.1 8.8 3.2 5 7 5c2.2 0 3.7 1.1 5 2.7C13.3 6.1 14.8 5 17 5c3.8 0 5.9 3.8 4.2 7.3C19 16.5 12 21 12 21z"/></svg>
@@ -3164,9 +3182,12 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
 
   try {
     const g = getGroup();
+    const idToken = await window.paktFirebase?.auth?.currentUser?.getIdToken?.().catch(() => '');
+    const headers = { 'Content-Type': 'application/json' };
+    if (idToken) headers.Authorization = `Bearer ${idToken}`;
     const res = await fetch('/api/split', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers,
       body: JSON.stringify({
         text: payloadText,
         pdfBase64: payloadB64,
@@ -4761,11 +4782,34 @@ document.getElementById('commentForm').addEventListener('submit', (e) => {
   renderCommentsSheet(activeCommentPostId);
   renderFeed();
 });
-document.getElementById('passwordForm').addEventListener('submit', (e) => {
+document.getElementById('passwordForm').addEventListener('submit', async (e) => {
   e.preventDefault();
-  e.target.reset();
-  closeSheet('settingsSheet');
-  toast(t('passUpdated'));
+  const curPass = document.getElementById('curPass')?.value || '';
+  const newPass = document.getElementById('newPass')?.value || '';
+  const user = window.paktFirebase?.auth?.currentUser;
+  if (!user || !user.email) {
+    toast(state.lang === 'id' ? 'Silakan login dengan email terlebih dahulu' : 'Please sign in with email first');
+    return;
+  }
+  const hasPasswordProvider = (user.providerData || []).some((p) => p.providerId === 'password');
+  if (!hasPasswordProvider) {
+    toast(state.lang === 'id' ? 'Akun Google tidak memakai password lokal' : 'Google accounts manage password in Google settings');
+    return;
+  }
+  if (newPass.length < 8) {
+    toast(state.lang === 'id' ? 'Password baru minimal 8 karakter' : 'New password must be at least 8 characters');
+    return;
+  }
+  try {
+    const cred = firebase.auth.EmailAuthProvider.credential(user.email, curPass);
+    await user.reauthenticateWithCredential(cred);
+    await user.updatePassword(newPass);
+    e.target.reset();
+    closeSheet('settingsSheet');
+    toast(t('passUpdated'));
+  } catch (err) {
+    toast(err?.message || (state.lang === 'id' ? 'Gagal memperbarui password' : 'Could not update password'));
+  }
 });
 document.getElementById('signOutBtn').addEventListener('click', () => {
   stopSongPreview();

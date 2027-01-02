@@ -173,7 +173,9 @@
     // 4. Shared Public/Followers Posts Feed across ALL users!
     try {
       unsubs.push(
-        db.collection('posts').orderBy('createdAt', 'desc').limit(40)
+        db.collection('posts')
+          .where('visibility', 'in', ['public', 'followers'])
+          .orderBy('createdAt', 'desc').limit(40)
           .onSnapshot((snap) => {
             if (typeof state === 'undefined') return;
             const sharedPosts = [];
@@ -447,7 +449,11 @@
   }
 
   function updateSharedPost(postId, patch) {
-    if (!db || !currentUid || !postId) return;
+    if (!db || !currentUid || !postId || !patch) return;
+    if (patch.visibility === 'private') {
+      db.collection('posts').doc(postId).delete().catch(() => {});
+      return;
+    }
     db.collection('posts').doc(postId).set(patch, { merge: true }).catch(() => {});
   }
 

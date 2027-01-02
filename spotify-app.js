@@ -5,6 +5,7 @@
   const SCOPES = 'user-read-private user-read-recently-played user-top-read user-library-read user-read-currently-playing';
   const TOKEN_KEY = 'showd_sp_token_v1';
   const VERIFIER_KEY = 'showd_sp_pkce_v1';
+  const STATE_KEY = 'showd_sp_oauth_state_v1';
 
   let activeTab = 'recent';
   let searchTimer = null;
@@ -106,13 +107,18 @@
   async function startSpotifyLogin() {
     const verifier = randomString(64);
     const challenge = await sha256Base64Url(verifier);
-    try { sessionStorage.setItem(VERIFIER_KEY, verifier); } catch {}
+    const oauthState = randomString(32);
+    try {
+      sessionStorage.setItem(VERIFIER_KEY, verifier);
+      sessionStorage.setItem(STATE_KEY, oauthState);
+    } catch {}
     const params = new URLSearchParams({
       client_id: SPOTIFY_CLIENT_ID,
       response_type: 'code',
       redirect_uri: REDIRECT_URI,
       code_challenge_method: 'S256',
       code_challenge: challenge,
+      state: oauthState,
       scope: SCOPES,
     });
     window.location.href = `https://accounts.spotify.com/authorize?${params.toString()}`;
@@ -122,19 +128,30 @@
     const url = new URL(window.location.href);
     const code = url.searchParams.get('code');
     const err = url.searchParams.get('error');
+    const returnedState = url.searchParams.get('state') || '';
     if (err) {
       url.searchParams.delete('error');
+      url.searchParams.delete('state');
       window.history.replaceState({}, '', url.pathname + url.search + url.hash);
       if (typeof toast === 'function') toast(`Spotify: ${err}`);
       return;
     }
     if (!code) return;
     let verifier = '';
-    try { verifier = sessionStorage.getItem(VERIFIER_KEY) || ''; sessionStorage.removeItem(VERIFIER_KEY); } catch {}
+    let expectedState = '';
+    try {
+      verifier = sessionStorage.getItem(VERIFIER_KEY) || '';
+      expectedState = sessionStorage.getItem(STATE_KEY) || '';
+      sessionStorage.removeItem(VERIFIER_KEY);
+      sessionStorage.removeItem(STATE_KEY);
+    } catch {}
     url.searchParams.delete('code');
     url.searchParams.delete('state');
     window.history.replaceState({}, '', url.pathname + url.search + url.hash);
-    if (!verifier) return;
+    if (!verifier || !expectedState || returnedState !== expectedState) {
+      if (typeof toast === 'function') toast('Spotify sign-in validation failed');
+      return;
+    }
 
     try {
       const res = await fetch('https://accounts.spotify.com/api/token', {

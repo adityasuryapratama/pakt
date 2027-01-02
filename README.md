@@ -57,7 +57,7 @@ AI Auto-Split runs as a **Vercel Serverless Function** (`POST /api/split`) desig
 - **1:1 Dual Cam Proof & Story Share** — Snapchat-style front + back `1:1` side-by-side proof photos, viewers tracking, comments & replies, private IG-style `@handle` search, Contact Picker support, and frosted-glass Story share cards
 - **Spotify OAuth 2.0 (PKCE) & Free Music Previews** — Connect your Spotify account for Recently Played, Top Tracks, Saved Songs & Search, with automatic fallback to free catalog search & 30-second audio previews
 - **Feed & Explore** — Quiet following feed (`All / Explore / Following / Groups`), unseen/seen story rings, `Light / Warm / Dark` themes, and live `English / Indonesia` toggle
-- **Installable PWA** — Add straight to your home screen via `manifest.json` and `sw.js`
+- **Installable PWA** — Add straight to your home screen via `manifest.json` and network-only `sw.js` (always serves fresh updates when online)
 
 ## Tech Stack
 - Vanilla HTML, CSS, JavaScript (zero build step)

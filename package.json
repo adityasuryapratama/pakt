@@ -1,0 +1,10 @@
+{
+  "name": "showd",
+  "version": "1.0.0",
+  "private": true,
+  "description": "show up, show proof. — mobile-first student PWA for group projects, AI auto-splitting, and proof check-ins.",
+  "scripts": {
+    "test": "node --test tests/unit/*.test.js",
+    "check": "node --check app.js && node --check firebase-app.js && node --check spotify-app.js && node --check api/split.js && node --check api/lib/validateSplit.js"
+  }
+}

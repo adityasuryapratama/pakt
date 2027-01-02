@@ -69,14 +69,24 @@ AI Auto-Split runs as a **Vercel Serverless Function** (`POST /api/split`) desig
 ## Engineering, Security & Testing
 - **Architecture & Decisions:** [`docs/architecture.md`](./docs/architecture.md)
 - **Database Schema & Indexes:** [`docs/database-schema.md`](./docs/database-schema.md)
-- **Security Rules:** [`firestore.rules`](./firestore.rules) (default-deny, owner-only `/users/{uid}`, public `/users_public/{uid}`, follower-checked `followers` posts, counter integrity on likes/reposts, bounded comment schema, and allow-listed notification types)
+- **Security Rules:** [`firestore.rules`](./firestore.rules)
+  - Default-deny, owner-only `/users/{uid}`, and public `/users_public/{uid}` (no email/private state)
+  - Fail-closed private follow with pending `/follow_requests/{fromUid}` approval
+  - Group RBAC (owner vs. member) and **multi-use `/group_invites/{token}`** (owner-only `list`, expiry/revocation, atomic transaction `useCount`/`maxUses`, and group capacity checks)
+  - Follower-checked `followers`-only posts, counter integrity on likes/reposts (`newCount == newList.size()`), unique UIDs, bounded comment schemas, strict `imageData` XSS validation, and authentic event checks on follow notifications
 - **API Hardening (`api/split.js`):** RS256 Firebase ID Token verification, payload caps, prompt-injection delimiter framing, per-UID rate limiting, and schema validation via `api/lib/validateSplit.js`
-- **CI & Automated Checks:** GitHub Actions runs syntax checks (`npm run check`) and unit tests (`npm test`) on every push and PR to `main`
+- **CI & Automated Testing:** GitHub Actions runs **syntax checks (`npm run check`)**, **15 unit/regression tests (`npm test`)**, and **7 real Firestore Emulator Security Rules suites (`npm run test:rules`)** on JDK 25 (`STRICT_RULES_TEST=1`, zero skipped) on every push and PR to `main`
 
 ```bash
-npm run check   # syntax checks across frontend & serverless modules
-npm test        # unit tests for AI validator, analytics, and rate limiter
+npm run check       # syntax checks across frontend & serverless modules
+npm test            # unit & regression tests (AI validator, analytics, rate limiter, XSS/security)
+npm run test:rules  # Firebase Firestore Emulator security rules & concurrency suite
 ```
+
+### Known Limitations
+- **Rate limiter (`api/lib/rateLimit.js`):** currently *in-memory per warm serverless instance* (global cross-region limits require Redis / Upstash KV).
+- **Group tasks:** stored as an embedded `tasks[]` array in `/groups/{groupId}` (migrating to a subcollection will enable strict per-task ownership rules).
+- **Non-follow notifications:** `like`, `comment`, `repost`, `group_invite`, and `reminder` are client-written (moving to Cloud Functions will verify source events server-side).
 
 ### Environment Variables (Vercel)
 - `GROQ_API_KEY` — primary fast AI provider for text briefs

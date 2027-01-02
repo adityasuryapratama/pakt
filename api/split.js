@@ -1,11 +1,13 @@
 // Vercel Serverless Function (CommonJS): Hardened AI Task Splitter (Groq ~0.3s OR Gemini fallback)
 const crypto = require('crypto');
 const { validateSplitTasks } = require('./lib/validateSplit');
+const { createRateLimiter } = require('./lib/rateLimit');
 
 const FIREBASE_PROJECT_ID = process.env.FIREBASE_PROJECT_ID || 'pakt-aaf14';
 const MAX_TEXT_CHARS = 12000;
 const MAX_PDF_BASE64_CHARS = 4500000; // ~3.3 MB binary PDF
 const CERT_URL = 'https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com';
+const checkSplitRateLimit = createRateLimiter({ limit: 12, windowMs: 60 * 60 * 1000 });
 
 let certCache = { certs: null, expiresAt: 0 };
 
@@ -76,6 +78,16 @@ module.exports = async function handler(req, res) {
   const decoded = await verifyFirebaseIdToken(req.headers.authorization || '');
   if (!decoded) {
     return res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+  }
+
+  // Per-UID burst protection (12 requests / hour per warm instance)
+  const rl = checkSplitRateLimit(decoded.sub);
+  res.setHeader('X-RateLimit-Remaining', String(rl.remaining));
+  if (!rl.allowed) {
+    res.setHeader('Retry-After', String(rl.retryAfterSec));
+    return res.status(429).json({
+      error: `Too many requests. Please wait ${rl.retryAfterSec}s before trying again.`,
+    });
   }
 
   const groqKey = process.env.GROQ_API_KEY;

@@ -63,5 +63,22 @@ AI Auto-Split runs as a **Vercel Serverless Function** (`POST /api/split`) desig
 - Vanilla HTML, CSS, JavaScript (zero build step)
 - Firebase Authentication & Cloud Firestore (real-time sync)
 - Vercel Serverless Function (`api/split.js`) for AI task splitting
-- Spotify Web API (OAuth 2.0 PKCE) + iTunes Search API (30s previews fallback)
+- Spotify Web API (OAuth 2.0 PKCE + `state` CSRF protection) + iTunes Search API (30s previews fallback)
 - DiceBear v9 API, PDF.js, MediaDevices API, Notification API
+
+## Engineering, Security & Testing
+- **Architecture & Decisions:** [`docs/architecture.md`](./docs/architecture.md)
+- **Database Schema & Indexes:** [`docs/database-schema.md`](./docs/database-schema.md)
+- **Security Rules:** [`firestore.rules`](./firestore.rules) (default-deny, owner-only `/users/{uid}`, public `/users_public/{uid}`, follower-checked `followers` posts, counter integrity on likes/reposts, bounded comment schema, and allow-listed notification types)
+- **API Hardening (`api/split.js`):** RS256 Firebase ID Token verification, payload caps, prompt-injection delimiter framing, per-UID rate limiting, and schema validation via `api/lib/validateSplit.js`
+- **CI & Automated Checks:** GitHub Actions runs syntax checks (`npm run check`) and unit tests (`npm test`) on every push and PR to `main`
+
+```bash
+npm run check   # syntax checks across frontend & serverless modules
+npm test        # unit tests for AI validator, analytics, and rate limiter
+```
+
+### Environment Variables (Vercel)
+- `GROQ_API_KEY` — primary fast AI provider for text briefs
+- `GEMINI_API_KEY` — fallback provider & native PDF brief parsing
+- `FIREBASE_PROJECT_ID` *(optional)* — defaults to `pakt-aaf14`

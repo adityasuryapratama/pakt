@@ -200,7 +200,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'type', 'text', 'fromUid', 'fromName', 'timeLabel', 'resolved', 'createdAt'
         ]) &&
-        data.type is string && data.type.size() > 0 && data.type.size() <= 40 &&
+        data.type in ['like', 'comment', 'repost', 'follow', 'follow_req', 'group_invite', 'info'] &&
         data.text is string && data.text.size() <= 300 &&
         data.fromUid is string && data.fromUid.size() <= 128 &&
         isOptionalString(data, 'fromName', 80) &&
@@ -253,36 +253,43 @@ service cloud.firestore {
     function isValidLikeUpdate() {
       let oldLiked = ('likedBy' in resource.data && resource.data.likedBy is list) ? resource.data.likedBy : [];
       let newLiked = request.resource.data.likedBy;
-      let oldCount = ('likes' in resource.data && resource.data.likes is number) ? resource.data.likes : 0;
       let newCount = request.resource.data.likes;
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy', 'likes']) &&
         newLiked is list && newLiked.size() <= 10000 &&
+        newLiked.size() != oldLiked.size() &&
         onlyToggledSelf(newLiked, oldLiked) &&
         newCount is number && newCount >= 0 &&
-        (newCount == oldCount || newCount == oldCount + 1 || newCount == oldCount - 1);
+        newCount == newLiked.size();
     }
 
     function isValidRepostUpdate() {
       let oldRep = ('repostedBy' in resource.data && resource.data.repostedBy is list) ? resource.data.repostedBy : [];
       let newRep = request.resource.data.repostedBy;
-      let oldCount = ('reposts' in resource.data && resource.data.reposts is number) ? resource.data.reposts : 0;
       let newCount = request.resource.data.reposts;
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repostedBy', 'reposts']) &&
         newRep is list && newRep.size() <= 10000 &&
+        newRep.size() != oldRep.size() &&
         onlyToggledSelf(newRep, oldRep) &&
         newCount is number && newCount >= 0 &&
-        (newCount == oldCount || newCount == oldCount + 1 || newCount == oldCount - 1);
+        newCount == newRep.size();
     }
 
     function isValidCommentUpdate() {
       let oldComments = ('comments' in resource.data && resource.data.comments is list) ? resource.data.comments : [];
       let newComments = request.resource.data.comments;
+      let c = newComments[newComments.size() - 1];
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['comments']) &&
         newComments is list && newComments.size() <= 500 &&
         newComments.size() == oldComments.size() + 1 &&
         newComments.hasAll(oldComments) &&
-        newComments[newComments.size() - 1] is map &&
-        newComments[newComments.size() - 1].authorUid == request.auth.uid;
+        c is map &&
+        c.keys().hasOnly(['id', 'authorId', 'authorUid', 'authorName', 'text', 'time']) &&
+        c.authorUid == request.auth.uid &&
+        isOptionalString(c, 'id', 128) &&
+        isOptionalString(c, 'authorId', 128) &&
+        isOptionalString(c, 'authorName', 80) &&
+        c.text is string && c.text.size() > 0 && c.text.size() <= 500 &&
+        isOptionalString(c, 'time', 40);
     }
 
     function isValidViewUpdate() {

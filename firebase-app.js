@@ -552,9 +552,9 @@
     freshG.addEventListener('click', async () => {
       const provider = new firebase.auth.GoogleAuthProvider();
       try {
-        const res = await auth.signInWithPopup(provider);
+        await auth.signInWithPopup(provider);
         toastSafe('Signed in with Google');
-        await applySignedInUser(res.user);
+        // onAuthStateChanged handles applySignedInUser() automatically (avoids double listeners)
       } catch (err) {
         if (err && (err.code === 'auth/popup-blocked' || err.code === 'auth/operation-not-supported-in-this-environment')) {
           try { await auth.signInWithRedirect(provider); } catch (e2) { toastSafe(e2.message || 'Google sign-in failed'); }
@@ -577,14 +577,14 @@
       if (!email) return;
       if (email.includes('@') && pass && pass.length >= 6) {
         try {
-          const res = await auth.signInWithEmailAndPassword(email, pass);
-          await applySignedInUser(res.user);
+          await auth.signInWithEmailAndPassword(email, pass);
+          // onAuthStateChanged handles applySignedInUser() automatically
         } catch (err) {
           if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-credential') {
             try {
-              const created = await auth.createUserWithEmailAndPassword(email, pass);
+              await auth.createUserWithEmailAndPassword(email, pass);
               toastSafe('Account created');
-              await applySignedInUser(created.user);
+              // onAuthStateChanged handles applySignedInUser() automatically
             } catch (e2) { toastSafe(e2.message || 'Check your email & password'); }
           } else toastSafe(err.message || 'Sign-in failed');
         }
@@ -596,7 +596,25 @@
 
   document.getElementById('signOutBtn')?.addEventListener('click', () => {
     clearUnsubs();
-    auth.signOut().catch(() => {});
+    saveGcalToken('');
+    try {
+      localStorage.removeItem('showd_sp_token_v1');
+      localStorage.removeItem('pakt_pending_join');
+      localStorage.removeItem(GCAL_TOKEN_KEY);
+      sessionStorage.removeItem('showd_sp_pkce_v1');
+      sessionStorage.removeItem('showd_sp_oauth_state_v1');
+      if (typeof state !== 'undefined' && typeof DEFAULT_STATE !== 'undefined' && typeof STORAGE_KEY !== 'undefined') {
+        const keepLang = state.lang || 'en';
+        const keepTheme = state.theme || 'light';
+        state = clone(DEFAULT_STATE);
+        state.lang = keepLang;
+        state.theme = keepTheme;
+        state.signedIn = false;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      }
+    } catch {}
+    if (window.showdSpotify?.updateStatusUI) window.showdSpotify.updateStatusUI();
+    auth.signOut().catch((err) => logCloudError('signOut', err));
   });
 
   function syncGroup(group) {

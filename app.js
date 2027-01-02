@@ -2584,16 +2584,19 @@ document.addEventListener('click', (e) => {
   const decReq = e.target.closest('[data-decline-req]');
   if (decReq) {
     const n = state.notifications.find((x) => x.id === decReq.dataset.declineReq);
-    if (n?.fromUid && window.paktFirebase?.declineFollowRequest) {
-      window.paktFirebase.declineFollowRequest(n.fromUid);
-    }
-    if (n?.id && window.paktFirebase?.resolveNotif) {
-      window.paktFirebase.resolveNotif(n.id);
-    }
-    state.notifications = state.notifications.filter((x) => x.id !== decReq.dataset.declineReq);
-    save();
-    renderHeader();
-    openNotifSheet();
+    (async () => {
+      if (n?.fromUid && window.paktFirebase?.declineFollowRequest) {
+        const ok = await window.paktFirebase.declineFollowRequest(n.fromUid);
+        if (!ok) return;
+      }
+      if (n?.id && window.paktFirebase?.resolveNotif) {
+        window.paktFirebase.resolveNotif(n.id);
+      }
+      state.notifications = state.notifications.filter((x) => x.id !== decReq.dataset.declineReq);
+      save();
+      renderHeader();
+      openNotifSheet();
+    })();
     return;
   }
 

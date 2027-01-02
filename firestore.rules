@@ -345,13 +345,15 @@ service cloud.firestore {
     }
 
     function isValidGroupInvite(data) {
-      return data.keys().hasAll(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked']) &&
-        data.keys().hasOnly(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked', 'createdAt']) &&
+      return data.keys().hasAll(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked', 'useCount']) &&
+        data.keys().hasOnly(['groupId', 'ownerUid', 'groupName', 'expiresAt', 'revoked', 'useCount', 'maxUses', 'createdAt']) &&
         data.groupId is string && data.groupId.size() > 0 && data.groupId.size() <= 128 &&
         data.ownerUid is string && data.ownerUid.size() > 0 && data.ownerUid.size() <= 128 &&
         data.groupName is string && data.groupName.size() <= 120 &&
         data.expiresAt is timestamp &&
         data.revoked is bool &&
+        data.useCount is number && data.useCount >= 0 &&
+        (!('maxUses' in data) || data.maxUses == null || (data.maxUses is number && data.maxUses >= 1 && data.maxUses <= 200)) &&
         isOptionalTimestamp(data, 'createdAt');
     }
 
@@ -363,16 +365,20 @@ service cloud.firestore {
         exists(invPath) &&
         get(invPath).data.groupId == groupId &&
         get(invPath).data.revoked == false &&
-        get(invPath).data.expiresAt > request.time;
+        get(invPath).data.expiresAt > request.time &&
+        (!('maxUses' in get(invPath).data) || get(invPath).data.maxUses == null || get(invPath).data.useCount < get(invPath).data.maxUses);
     }
 
     function isValidGroupJoin(groupId) {
+      let invPath = /databases/$(database)/documents/group_invites/$(request.resource.data.lastInviteToken);
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds', 'lastInviteToken']) &&
         request.resource.data.memberIds is list &&
         request.resource.data.memberIds.size() <= 200 &&
         onlyAddedSelf(request.resource.data.memberIds, resource.data.memberIds) &&
         ('lastInviteToken' in request.resource.data) &&
-        hasValidGroupInvite(groupId, request.resource.data.lastInviteToken);
+        hasValidGroupInvite(groupId, request.resource.data.lastInviteToken) &&
+        getAfter(invPath).data.useCount == get(invPath).data.useCount + 1 &&
+        (!('targetSize' in resource.data) || !(resource.data.targetSize is number) || resource.data.targetSize <= 0 || request.resource.data.memberIds.size() <= resource.data.targetSize);
     }
 
     function isAuthenticNotification(targetUid, data) {
@@ -521,18 +527,28 @@ service cloud.firestore {
     // /group_invites/{token}
     // ===============================================================
     match /group_invites/{token} {
-      allow read: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow list: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
       allow create: if isAuthenticated() &&
         token.size() >= 16 &&
         request.resource.data.ownerUid == request.auth.uid &&
         request.resource.data.revoked == false &&
+        request.resource.data.useCount == 0 &&
         request.resource.data.expiresAt > request.time &&
         isValidGroupInvite(request.resource.data) &&
         get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.ownerUid == request.auth.uid;
-      allow update: if isAuthenticated() &&
-        resource.data.ownerUid == request.auth.uid &&
-        areImmutableFieldsUnchanged(['groupId', 'ownerUid', 'createdAt']) &&
-        isValidGroupInvite(request.resource.data);
+      allow update: if isAuthenticated() && (
+        (resource.data.ownerUid == request.auth.uid &&
+          areImmutableFieldsUnchanged(['groupId', 'ownerUid', 'createdAt', 'useCount']) &&
+          isValidGroupInvite(request.resource.data)) ||
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['useCount']) &&
+          resource.data.revoked == false &&
+          resource.data.expiresAt > request.time &&
+          request.resource.data.useCount == resource.data.useCount + 1 &&
+          (!('maxUses' in resource.data) || resource.data.maxUses == null || request.resource.data.useCount <= resource.data.maxUses) &&
+          !(request.auth.uid in get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.memberIds) &&
+          request.auth.uid in getAfter(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.memberIds)
+      );
       allow delete: if isAuthenticated() && resource.data.ownerUid == request.auth.uid;
     }
   }

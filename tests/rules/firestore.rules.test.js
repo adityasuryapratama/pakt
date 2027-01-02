@@ -59,6 +59,17 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       groupName: 'Team 1',
       expiresAt: futureDate,
       revoked: false,
+      useCount: 0,
+      maxUses: 2,
+    });
+    await db.doc('group_invites/unlimited_invite_tok_12').set({
+      groupId: 'g1',
+      ownerUid: 'alice',
+      groupName: 'Team 1',
+      expiresAt: futureDate,
+      revoked: false,
+      useCount: 0,
+      maxUses: null,
     });
     await db.doc('group_invites/expired_invite_token_12').set({
       groupId: 'g1',
@@ -66,6 +77,8 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       groupName: 'Team 1',
       expiresAt: pastDate,
       revoked: false,
+      useCount: 0,
+      maxUses: null,
     });
     await db.doc('group_invites/revoked_invite_token_12').set({
       groupId: 'g1',
@@ -73,6 +86,8 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       groupName: 'Team 1',
       expiresAt: futureDate,
       revoked: true,
+      useCount: 0,
+      maxUses: null,
     });
 
     await db.doc('posts/p_followers').set({
@@ -102,6 +117,8 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
   const carolDb = testEnv.authenticatedContext('carol').firestore();
   const malloryDb = testEnv.authenticatedContext('mallory').firestore();
   const zoeDb = testEnv.authenticatedContext('zoe').firestore();
+  const daveDb = testEnv.authenticatedContext('dave').firestore();
+  const eveDb = testEnv.authenticatedContext('eve').firestore();
 
   await t.test('PRIVATE FOLLOW: fail-closed, pending requests, approval, and edge isolation', async () => {
     await assertSucceeds(bobDb.doc('users/carol/followers/bob').set({ name: 'Bob' }));
@@ -141,22 +158,37 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
     }));
   });
 
-  await t.test('GROUP INVITATIONS: member-only get, random token required, expiry/revocation enforced', async () => {
+  await t.test('GROUP INVITATIONS: no list scraping, multi-use atomic redemption, maxUses & unlimited', async () => {
     // Non-member Mallory cannot read group data just by knowing groupId
     await assertFails(malloryDb.doc('groups/g1').get());
+
+    // Collection-wide listing of group_invites MUST be denied for non-owners
+    await assertFails(malloryDb.collection('group_invites').get());
+    // Owner Alice CAN list her own invites
+    await assertSucceeds(aliceDb.collection('group_invites').where('ownerUid', '==', 'alice').get());
 
     // Non-member cannot join without a valid invite token
     await assertFails(malloryDb.doc('groups/g1').update({ memberIds: ['alice', 'bob', 'carol', 'mallory'] }));
 
-    // Expired & revoked tokens fail
-    await assertFails(malloryDb.doc('groups/g1').update({
-      memberIds: ['alice', 'bob', 'carol', 'mallory'],
-      lastInviteToken: 'expired_invite_token_12',
+    // Standalone join without incrementing useCount atomically MUST fail
+    await assertFails(zoeDb.doc('groups/g1').update({
+      memberIds: ['alice', 'bob', 'carol', 'zoe'],
+      lastInviteToken: 'valid_invite_token_1234',
     }));
-    await assertFails(malloryDb.doc('groups/g1').update({
-      memberIds: ['alice', 'bob', 'carol', 'mallory'],
-      lastInviteToken: 'revoked_invite_token_12',
-    }));
+
+    // Standalone useCount tampering without joining MUST fail
+    await assertFails(malloryDb.doc('group_invites/valid_invite_token_1234').update({ useCount: 1 }));
+
+    // Expired & revoked tokens fail even in atomic batch
+    const expBatch = malloryDb.batch();
+    expBatch.update(malloryDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'mallory'], lastInviteToken: 'expired_invite_token_12' });
+    expBatch.update(malloryDb.doc('group_invites/expired_invite_token_12'), { useCount: 1 });
+    await assertFails(expBatch.commit());
+
+    const revBatch = malloryDb.batch();
+    revBatch.update(malloryDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'mallory'], lastInviteToken: 'revoked_invite_token_12' });
+    revBatch.update(malloryDb.doc('group_invites/revoked_invite_token_12'), { useCount: 1 });
+    await assertFails(revBatch.commit());
 
     // Non-owner Bob cannot create an invite token for Alice's group
     await assertFails(bobDb.doc('group_invites/bob_fake_token_123456').set({
@@ -165,13 +197,36 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       groupName: 'Team 1',
       expiresAt: futureDate,
       revoked: false,
+      useCount: 0,
+      maxUses: 5,
     }));
 
-    // Valid invite token allows Zoe to join cleanly
-    await assertSucceeds(zoeDb.doc('groups/g1').update({
-      memberIds: ['alice', 'bob', 'carol', 'zoe'],
-      lastInviteToken: 'valid_invite_token_1234',
-    }));
+    // Multi-use use #1: Zoe joins atomically (useCount 0 -> 1)
+    const b1 = zoeDb.batch();
+    b1.update(zoeDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'zoe'], lastInviteToken: 'valid_invite_token_1234' });
+    b1.update(zoeDb.doc('group_invites/valid_invite_token_1234'), { useCount: 1 });
+    await assertSucceeds(b1.commit());
+
+    // Already-member Zoe cannot inflate useCount again
+    await assertFails(zoeDb.doc('group_invites/valid_invite_token_1234').update({ useCount: 2 }));
+
+    // Multi-use use #2: Dave joins atomically with SAME token (useCount 1 -> 2, hits maxUses: 2)
+    const b2 = daveDb.batch();
+    b2.update(daveDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'zoe', 'dave'], lastInviteToken: 'valid_invite_token_1234' });
+    b2.update(daveDb.doc('group_invites/valid_invite_token_1234'), { useCount: 2 });
+    await assertSucceeds(b2.commit());
+
+    // Multi-use use #3: Eve MUST fail because maxUses (2) is reached!
+    const b3 = eveDb.batch();
+    b3.update(eveDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'zoe', 'dave', 'eve'], lastInviteToken: 'valid_invite_token_1234' });
+    b3.update(eveDb.doc('group_invites/valid_invite_token_1234'), { useCount: 3 });
+    await assertFails(b3.commit());
+
+    // Unlimited-use token (maxUses: null) allows Eve to join!
+    const b4 = eveDb.batch();
+    b4.update(eveDb.doc('groups/g1'), { memberIds: ['alice', 'bob', 'carol', 'zoe', 'dave', 'eve'], lastInviteToken: 'unlimited_invite_tok_12' });
+    b4.update(eveDb.doc('group_invites/unlimited_invite_tok_12'), { useCount: 1 });
+    await assertSucceeds(b4.commit());
   });
 
   await t.test('POSTS: followers-only access, unfollow revocation, private post, engagement integrity', async () => {
@@ -198,8 +253,8 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
 
   await t.test('GROUPS: role-based owner/member/non-member authorization', async () => {
     await assertFails(malloryDb.doc('groups/g1').update({ name: 'Hacked' }));
-    await assertFails(bobDb.doc('groups/g1').update({ memberIds: ['bob', 'carol', 'zoe'] }));
-    await assertFails(bobDb.doc('groups/g1').update({ memberIds: ['alice', 'bob', 'zoe'] }));
+    await assertFails(bobDb.doc('groups/g1').update({ memberIds: ['bob', 'carol', 'zoe', 'dave', 'eve'] }));
+    await assertFails(bobDb.doc('groups/g1').update({ memberIds: ['alice', 'bob', 'zoe', 'dave', 'eve'] }));
     await assertFails(bobDb.doc('groups/g1').update({ name: 'Renamed by Bob' }));
     await assertFails(bobDb.doc('groups/g1').update({ due: '2027-02-01' }));
 
@@ -207,7 +262,7 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       tasks: [{ id: 't1', title: 'Draft', status: 'done', pts: 2, ownerId: 'bob' }],
     }));
     await assertSucceeds(aliceDb.doc('groups/g1').update({ name: 'Team 1 Renamed' }));
-    await assertSucceeds(carolDb.doc('groups/g1').update({ memberIds: ['alice', 'bob', 'zoe'] }));
+    await assertSucceeds(carolDb.doc('groups/g1').update({ memberIds: ['alice', 'bob', 'zoe', 'dave', 'eve'] }));
     assert.ok(true);
   });
 

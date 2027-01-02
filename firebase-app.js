@@ -142,9 +142,11 @@
             });
             state.notifications = list;
             if (typeof renderHeader === 'function') renderHeader();
-          }, () => {})
+          }, (err) => logCloudError('notifications.listen', err))
       );
-    } catch {}
+    } catch (err) {
+      logCloudError('notifications.subscribe', err);
+    }
 
     // 2. Real Followers count
     try {
@@ -154,9 +156,11 @@
             if (typeof state === 'undefined') return;
             state.followersCount = snap.size;
             if (typeof renderHeader === 'function') renderHeader();
-          }, () => {})
+          }, (err) => logCloudError('followers.listen', err))
       );
-    } catch {}
+    } catch (err) {
+      logCloudError('followers.subscribe', err);
+    }
 
     // 3. Real Following list
     try {
@@ -183,9 +187,11 @@
             });
             if (typeof renderHeader === 'function') renderHeader();
             if (typeof renderFeed === 'function') renderFeed();
-          }, () => {})
+          }, (err) => logCloudError('following.listen', err))
       );
-    } catch {}
+    } catch (err) {
+      logCloudError('following.subscribe', err);
+    }
 
     // 4. Shared Public Posts Feed + Own Posts (avoids Firestore rule-filter errors on private/followers docs)
     const mergeSharedPosts = (() => {
@@ -335,7 +341,9 @@
           }, () => {})
       );
       tryJoinFromUrl();
-    } catch {}
+    } catch (err) {
+      logCloudError('groups.subscribe', err);
+    }
   }
   function sendNotif(targetUid, payload) {
     if (!db || !targetUid || targetUid === 'u_me') return;
@@ -559,7 +567,9 @@
       localStorage.removeItem('pakt_perms_asked_v1');
       localStorage.removeItem('showd_tips_seen_v1');
       localStorage.removeItem('showd_tour_done_v1');
-    } catch {}
+    } catch (err) {
+      logCloudError('onboarding.clearStorage', err);
+    }
     state = clone(DEFAULT_STATE);
     state.lang = keepLang;
     state.theme = keepTheme;
@@ -656,7 +666,9 @@
         state.signedIn = false;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
       }
-    } catch {}
+    } catch (err) {
+      logCloudError('signOut.clearStorage', err);
+    }
     if (window.showdSpotify?.updateStatusUI) window.showdSpotify.updateStatusUI();
     auth.signOut().catch((err) => logCloudError('signOut', err));
   });
@@ -690,10 +702,14 @@
     return Array.from(arr, (b) => chars[b % chars.length]).join('');
   }
 
-  async function createGroupInvite(group) {
+  async function createGroupInvite(group, { maxUses = null, expiresInDays = 7 } = {}) {
     if (!db || !currentUid || !group?.id) return '';
     const token = generateInviteToken();
-    const expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    const days = Math.min(90, Math.max(1, Number(expiresInDays) || 7));
+    const expiresAt = firebase.firestore.Timestamp.fromMillis(Date.now() + days * 24 * 60 * 60 * 1000);
+    const normalizedMax = maxUses === null || maxUses === undefined
+      ? null
+      : Math.min(200, Math.max(1, Math.round(Number(maxUses) || 1)));
     try {
       await db.collection('group_invites').doc(token).set({
         groupId: group.id,
@@ -701,6 +717,8 @@
         groupName: String(group.name || 'Group').slice(0, 120),
         expiresAt,
         revoked: false,
+        useCount: 0,
+        maxUses: normalizedMax,
         createdAt: firebase.firestore.FieldValue.serverTimestamp(),
       });
       return token;
@@ -728,33 +746,48 @@
     const token = params.get('invite') || localStorage.getItem(PENDING_JOIN_KEY);
     if (!token || !db || !currentUid) return;
     try {
-      const invSnap = await db.collection('group_invites').doc(token).get();
-      if (!invSnap.exists) {
-        localStorage.removeItem(PENDING_JOIN_KEY);
-        toastSafe('Invite link is invalid or expired');
-        return;
-      }
-      const inv = invSnap.data();
-      const expMs = inv.expiresAt && typeof inv.expiresAt.toMillis === 'function' ? inv.expiresAt.toMillis() : 0;
-      if (inv.revoked || (expMs && expMs <= Date.now())) {
-        localStorage.removeItem(PENDING_JOIN_KEY);
-        toastSafe('This invite link has expired or been revoked');
-        return;
-      }
-      const joinId = inv.groupId;
-      await db.collection('groups').doc(joinId).set({
-        memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
-        lastInviteToken: token,
-      }, { merge: true });
+      const invRef = db.collection('group_invites').doc(token);
+      const result = await db.runTransaction(async (tx) => {
+        const invSnap = await tx.get(invRef);
+        if (!invSnap.exists) return { status: 'invalid' };
+        const inv = invSnap.data();
+        const expMs = inv.expiresAt && typeof inv.expiresAt.toMillis === 'function' ? inv.expiresAt.toMillis() : 0;
+        if (inv.revoked || (expMs && expMs <= Date.now())) return { status: 'expired' };
+        if (inv.maxUses !== null && inv.maxUses !== undefined && (inv.useCount || 0) >= inv.maxUses) {
+          return { status: 'maxed' };
+        }
+        const joinId = inv.groupId;
+        // Skip transaction write if already a member locally (never double-count useCount)
+        if (typeof state !== 'undefined' && Array.isArray(state.groups) && state.groups.some((x) => x.id === joinId)) {
+          return { status: 'already_member', joinId, groupName: inv.groupName || 'group' };
+        }
+        const groupRef = db.collection('groups').doc(joinId);
+        tx.update(groupRef, {
+          memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
+          lastInviteToken: token,
+        });
+        tx.update(invRef, {
+          useCount: (inv.useCount || 0) + 1,
+        });
+        return { status: 'joined', joinId, groupName: inv.groupName || 'group' };
+      });
+
       localStorage.removeItem(PENDING_JOIN_KEY);
+      window.history.replaceState({}, document.title, window.location.pathname);
+
+      if (result.status === 'invalid') return toastSafe('Invite link is invalid or expired');
+      if (result.status === 'expired') return toastSafe('This invite link has expired or been revoked');
+      if (result.status === 'maxed') return toastSafe('This invite link has reached its usage limit');
+
       if (typeof state !== 'undefined') {
-        state.activeGroupId = joinId;
+        state.activeGroupId = result.joinId;
         state.activeTab = 'groups';
         save();
         renderAll();
       }
-      toastSafe(`Joined "${inv.groupName || 'group'}"!`);
-      window.history.replaceState({}, document.title, window.location.pathname);
+      toastSafe(result.status === 'already_member'
+        ? `You're already in "${result.groupName}"`
+        : `Joined "${result.groupName}"!`);
     } catch (err) {
       logCloudError('tryJoinFromUrl', err, true);
     }
@@ -770,7 +803,9 @@
           memberIds: firebase.firestore.FieldValue.arrayRemove(currentUid),
         }, { merge: true });
       }
-    } catch {}
+    } catch (err) {
+      logCloudError('deleteGroup', err, true);
+    }
   }
 
   const GCAL_TOKEN_KEY = 'pakt_gcal_token_v1';
@@ -794,7 +829,9 @@
       } else {
         localStorage.removeItem(GCAL_TOKEN_KEY);
       }
-    } catch {}
+    } catch (err) {
+      logCloudError('gcal.saveToken', err);
+    }
   }
 
   async function connectGoogleCalendar() {

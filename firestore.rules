@@ -141,6 +141,16 @@ service cloud.firestore {
         (email == '' || email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"));
     }
 
+    function isValidImageData(data) {
+      return !('imageData' in data) ||
+        data.imageData == null ||
+        (data.imageData is string &&
+          data.imageData.size() <= 400000 &&
+          (data.imageData == '' ||
+           data.imageData.matches("^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$") ||
+           data.imageData.matches("^https://[^\"'<>\\s]+$")));
+    }
+
     function areImmutableFieldsUnchanged(fields) {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
     }
@@ -200,7 +210,7 @@ service cloud.firestore {
         data.keys().hasOnly([
           'type', 'text', 'fromUid', 'fromName', 'timeLabel', 'resolved', 'createdAt'
         ]) &&
-        data.type in ['like', 'comment', 'repost', 'follow', 'follow_req', 'group_invite', 'info'] &&
+        data.type in ['like', 'comment', 'repost', 'follow', 'follow_request', 'follow_accepted', 'reminder', 'group_invite', 'info'] &&
         data.text is string && data.text.size() <= 300 &&
         data.fromUid is string && data.fromUid.size() <= 128 &&
         isOptionalString(data, 'fromName', 80) &&
@@ -233,7 +243,7 @@ service cloud.firestore {
         isOptionalNullableString(data, 'groupId', 128) &&
         isOptionalString(data, 'taskTitle', 200) &&
         isOptionalString(data, 'caption', 2000) &&
-        isOptionalNullableString(data, 'imageData', 400000) &&
+        isValidImageData(data) &&
         isOptionalString(data, 'link', 2000) &&
         isOptionalNonNegNumber(data, 'createdAtMs') &&
         isOptionalString(data, 'timeLabel', 20) &&
@@ -256,6 +266,7 @@ service cloud.firestore {
       let newCount = request.resource.data.likes;
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likedBy', 'likes']) &&
         newLiked is list && newLiked.size() <= 10000 &&
+        newLiked.size() == newLiked.toSet().size() &&
         newLiked.size() != oldLiked.size() &&
         onlyToggledSelf(newLiked, oldLiked) &&
         newCount is number && newCount >= 0 &&
@@ -268,6 +279,7 @@ service cloud.firestore {
       let newCount = request.resource.data.reposts;
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['repostedBy', 'reposts']) &&
         newRep is list && newRep.size() <= 10000 &&
+        newRep.size() == newRep.toSet().size() &&
         newRep.size() != oldRep.size() &&
         onlyToggledSelf(newRep, oldRep) &&
         newCount is number && newCount >= 0 &&
@@ -297,6 +309,7 @@ service cloud.firestore {
       let newViews = request.resource.data.viewedBy;
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewedBy']) &&
         newViews is list && newViews.size() <= 10000 &&
+        newViews.size() == newViews.toSet().size() &&
         onlyAddedSelf(newViews, oldViews);
     }
 

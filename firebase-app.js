@@ -19,6 +19,7 @@
   const auth = firebase.auth();
   const db = firebase.firestore ? firebase.firestore() : null;
   let currentUid = null;
+  let authEpoch = 0;
   let syncTimer = null;
   let unsubs = [];
 
@@ -497,10 +498,14 @@
 
   async function applySignedInUser(user) {
     if (!user || typeof state === 'undefined') return;
-    currentUid = user.uid;
-    startRealtimeListeners(user.uid);
+    const reqUid = user.uid;
+    const reqEpoch = ++authEpoch;
+    currentUid = reqUid;
+    startRealtimeListeners(reqUid);
 
-    const remote = await pullUserDoc(user.uid);
+    const remote = await pullUserDoc(reqUid);
+    // Guard against async race: user signed out or switched accounts while awaiting Firestore
+    if (reqEpoch !== authEpoch || currentUid !== reqUid) return;
     if (remote && remote.state && remote.state.onboarded) {
       state = { ...clone(DEFAULT_STATE), ...remote.state, signedIn: true, accountEmail: user.email || remote.state.accountEmail };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -541,7 +546,7 @@
 
   auth.onAuthStateChanged((user) => {
     if (user) applySignedInUser(user);
-    else { clearUnsubs(); currentUid = null; }
+    else { authEpoch++; clearUnsubs(); clearTimeout(syncTimer); currentUid = null; }
   });
 
   // Google Sign-In

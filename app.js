@@ -676,6 +676,26 @@ function safeUrl(raw) {
   return '';
 }
 
+function safeImageSrc(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(s)) return s;
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol === 'https:' && !/["'<>\s]/.test(parsed.href)) return parsed.href;
+  } catch {}
+  return '';
+}
+
+function localDateIso(d = new Date()) {
+  const dt = d instanceof Date ? d : new Date(d);
+  if (Number.isNaN(dt.getTime())) return localDateIso(new Date());
+  const y = dt.getFullYear();
+  const m = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 function toast(msg, undoFn = null) {
   const el = document.getElementById('toast');
   if (!el) return;
@@ -1512,9 +1532,10 @@ function renderFeed() {
           const soundFab = p.song
             ? `<button class="sound-fab ${isPlaying ? 'playing' : ''}" data-toggle-audio="${p.id}" type="button" aria-label="Toggle song sound">${soundIcon}</button>`
             : '';
-          const media = p.imageData
-            ? `<div class="entry-media is-photo" data-dbl-like="${p.id}">${soundFab}<img src="${p.imageData}" alt="" /><div class="media-pill">${esc(p.taskTitle)}</div></div>`
-            : `<div class="entry-media" data-dbl-like="${p.id}">${soundFab}<div class="entry-text-card"><span class="eyebrow">${esc(grp ? grp.name : 'PERSONAL')}</span><div class="entry-quote">${esc(p.caption)}</div><span class="eyebrow">${esc(p.taskTitle)}</span></div></div>`;
+          const safeImg = safeImageSrc(p.imageData);
+          const media = safeImg
+            ? `<div class="entry-media is-photo" data-dbl-like="${esc(p.id)}">${soundFab}<img src="${esc(safeImg)}" alt="" /><div class="media-pill">${esc(p.taskTitle)}</div></div>`
+            : `<div class="entry-media" data-dbl-like="${esc(p.id)}">${soundFab}<div class="entry-text-card"><span class="eyebrow">${esc(grp ? grp.name : 'PERSONAL')}</span><div class="entry-quote">${esc(p.caption)}</div><span class="eyebrow">${esc(p.taskTitle)}</span></div></div>`;
           const tagsHtml = (p.taggedIds || []).length
             ? `<div class="entry-tags">${p.taggedIds.map((tid) => `<span class="tag-pill">@${esc(getMember(tid).name.toLowerCase())}</span>`).join('')}</div>`
             : '';
@@ -1592,7 +1613,7 @@ function paceGroupTasks(g, force = false) {
     const uniqueDays = new Set(dueDays.filter(Boolean));
     if (uniqueDays.size !== 1 || !gDueDay || !uniqueDays.has(gDueDay)) return false;
   }
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localDateIso();
   const startMs = new Date(`${todayIso}T12:00:00`).getTime();
   const rawEndMs = gDueDay ? new Date(`${gDueDay}T12:00:00`).getTime() : startMs + 7 * 86400000;
   if (!force && rawEndMs - startMs < 2 * 86400000) return false;
@@ -1693,7 +1714,7 @@ function renderGroups() {
   document.getElementById('activeGroupBar').style.width = `${pct}%`;
 
   // Update Piko Mascot Companion Mood from REAL progress (done, overdue, stuck, due today)
-  const todayIsoPiko = new Date().toISOString().slice(0, 10);
+  const todayIsoPiko = localDateIso();
   const overdueInG = g.tasks.filter((x) => x.status !== 'done' && x.due && String(x.due).slice(0, 10) < todayIsoPiko).length;
   const dueTodayInG = g.tasks.filter((x) => x.status !== 'done' && x.due && String(x.due).slice(0, 10) === todayIsoPiko).length;
   let pikoMood = 'idle';
@@ -1747,8 +1768,8 @@ function renderGroups() {
       const isExp = expandedTaskIds.has(task.id);
       const subHtml = isExp
         ? `<div class="subtask-box">
-             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><div class="subtask-main" data-toggle-sub="${task.id}::${s.id}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div>${s.due ? `<span class="subtask-due">${shortDate(`${s.due}T18:00`)}</span>` : ''}<button class="subtask-del-btn" data-del-sub="${task.id}::${s.id}" type="button" aria-label="Delete step">×</button></div>`).join('')}
-             <form class="subtask-add-row" data-add-sub-form="${task.id}">
+             ${subs.map((s) => `<div class="subtask-item ${s.done ? 'done' : ''}"><div class="subtask-main" data-toggle-sub="${esc(task.id)}::${esc(s.id)}"><span class="subtask-check">${s.done ? '✓' : ''}</span><span>${esc(s.title)}</span></div>${s.due ? `<span class="subtask-due">${shortDate(`${s.due}T18:00`)}</span>` : ''}<button class="subtask-del-btn" data-del-sub="${esc(task.id)}::${esc(s.id)}" type="button" aria-label="Delete step">×</button></div>`).join('')}
+             <form class="subtask-add-row" data-add-sub-form="${esc(task.id)}">
                <input type="text" placeholder="${state.lang === 'id' ? '+ Tambah sub-bab...' : '+ Add sub-step...'}" required />
                <button type="submit">+</button>
              </form>
@@ -1763,15 +1784,15 @@ function renderGroups() {
               <div class="t-meta">
                 <span>${esc(owner)}</span>
                 ${task.due ? `<span>· ${shortDate(task.due)}</span>` : ''}
-                <button class="subtask-toggle" data-expand-task="${task.id}" type="button">${subs.length ? `${subDone}/${subs.length} ` : ''}${state.lang === 'id' ? 'Roadmap' : 'Steps'} ${isExp ? '▴' : '▾'}</button>
+                <button class="subtask-toggle" data-expand-task="${esc(task.id)}" type="button">${subs.length ? `${subDone}/${subs.length} ` : ''}${state.lang === 'id' ? 'Roadmap' : 'Steps'} ${isExp ? '▴' : '▾'}</button>
                 <a class="cal-link" href="${gcalUrl(`${g.name}: ${task.title}`, task.due)}" target="_blank" rel="noopener noreferrer">${t('gcal')}</a>
-                <button class="cal-link" data-ics-gtask="${task.id}" type="button">.ics</button>
-                ${task.ownerId && task.ownerId !== state.userId && task.status !== 'done' ? `<button class="cal-link" style="color:var(--accent);font-weight:700" data-nudge-gtask="${task.id}" type="button">${t('nudgeBtn')}</button>` : ''}
+                <button class="cal-link" data-ics-gtask="${esc(task.id)}" type="button">.ics</button>
+                ${task.ownerId && task.ownerId !== state.userId && task.status !== 'done' ? `<button class="cal-link" style="color:var(--accent);font-weight:700" data-nudge-gtask="${esc(task.id)}" type="button">${t('nudgeBtn')}</button>` : ''}
               </div>
             </div>
             <div class="t-right">
-              <button class="st-pill ${ST_CLS[task.status]}" data-cycle-gtask="${task.id}" type="button">${t(ST_KEY[task.status])}</button>
-              <button class="mini-icon-del" data-del-gtask="${task.id}" type="button" aria-label="Delete task">×</button>
+              <button class="st-pill ${ST_CLS[task.status]}" data-cycle-gtask="${esc(task.id)}" type="button">${t(ST_KEY[task.status])}</button>
+              <button class="mini-icon-del" data-del-gtask="${esc(task.id)}" type="button" aria-label="Delete task">×</button>
             </div>
           </div>
           ${subHtml}
@@ -1796,7 +1817,7 @@ function renderTasks() {
   const done = state.personalTasks.filter((x) => x.done).length;
   document.getElementById('personalRatio').textContent = `${done}/${state.personalTasks.length}`;
 
-  const todayIsoDash = new Date().toISOString().slice(0, 10);
+  const todayIsoDash = localDateIso();
   const myGroupTasks = [];
   activeGroupsList().forEach((grp) => {
     paceGroupTasks(grp, false);
@@ -1995,9 +2016,12 @@ function renderYou() {
       : t('emptyProfilePosts');
   grid.innerHTML = items.length
     ? items
-        .map((p) => p.imageData
-          ? `<div class="pgrid-card" data-open-post-detail="${p.id}"><img src="${p.imageData}" alt="" /></div>`
-          : `<div class="pgrid-card" data-open-post-detail="${p.id}"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`)
+        .map((p) => {
+          const si = safeImageSrc(p.imageData);
+          return si
+            ? `<div class="pgrid-card" data-open-post-detail="${esc(p.id)}"><img src="${esc(si)}" alt="" /></div>`
+            : `<div class="pgrid-card" data-open-post-detail="${esc(p.id)}"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${p.song ? '♪ ' + esc(p.song.title) : esc(p.taskTitle)}</span></div>`;
+        })
         .join('')
     : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${emptyText}</p>`;
 
@@ -2040,7 +2064,8 @@ function renderPostDetailBody(post) {
   const author = isMine ? getMe() : getMember(post.authorId);
   const bgEl = document.getElementById('pdAmbientBg');
   if (bgEl) {
-    bgEl.style.backgroundImage = post.imageData ? `url("${post.imageData}")` : 'none';
+    const safeBg = safeImageSrc(post.imageData);
+    bgEl.style.backgroundImage = safeBg ? `url("${safeBg}")` : 'none';
   }
   const avEl = document.getElementById('pdAuthorAvatar');
   if (avEl) avEl.innerHTML = avatarWithWorkload(author);
@@ -2139,11 +2164,12 @@ function openPostDetail(postId) {
 
   const carousel = document.getElementById('pdCarousel');
   if (carousel) {
-    carousel.innerHTML = list.map((p) =>
-      `<div class="pd-slide ${p.id === postId ? 'active' : ''}" data-pd-slide="${p.id}">
-        ${p.imageData ? `<img src="${p.imageData}" alt="" />` : `<div class="pd-slide-quote">${esc(p.caption || p.taskTitle || '')}</div>`}
-      </div>`
-    ).join('');
+    carousel.innerHTML = list.map((p) => {
+      const si = safeImageSrc(p.imageData);
+      return `<div class="pd-slide ${p.id === postId ? 'active' : ''}" data-pd-slide="${esc(p.id)}">
+        ${si ? `<img src="${esc(si)}" alt="" />` : `<div class="pd-slide-quote">${esc(p.caption || p.taskTitle || '')}</div>`}
+      </div>`;
+    }).join('');
   }
 
   renderPostDetailBody(post);
@@ -3195,12 +3221,12 @@ document.getElementById('generatePlanBtn').addEventListener('click', async () =>
         memberCount: g ? Math.max(1, g.memberIds.length, Number(g.targetSize) || 1) : 3,
         lang: state.lang,
         groupDue: g?.due || '',
-        today: new Date().toISOString().slice(0, 10),
+        today: localDateIso(),
       }),
     });
     const data = await res.json().catch(() => ({}));
     if (res.ok && Array.isArray(data.tasks) && data.tasks.length) {
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = localDateIso();
       const startMs = new Date(`${todayIso}T12:00:00`).getTime();
       const rawEndMs = g?.due ? new Date(`${g.due}T12:00:00`).getTime() : startMs + 7 * 86400000;
       // Leave a 1-day anti-deadliner buffer when timeline >= 2 days
@@ -3352,9 +3378,12 @@ function openUserProfile(memberId) {
   fBtn.style.background = m.following || m.requested ? 'var(--subtle)' : 'var(--ink)';
   fBtn.style.color = m.following || m.requested ? 'var(--ink)' : 'var(--bg)';
   document.getElementById('upPostsGrid').innerHTML = userPosts.length
-    ? userPosts.map((p) => p.imageData
-      ? `<div class="pgrid-card"><img src="${p.imageData}" alt="" /></div>`
-      : `<div class="pgrid-card"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${esc(p.taskTitle)}</span></div>`).join('')
+    ? userPosts.map((p) => {
+        const si = safeImageSrc(p.imageData);
+        return si
+          ? `<div class="pgrid-card"><img src="${esc(si)}" alt="" /></div>`
+          : `<div class="pgrid-card"><span class="eyebrow">${esc(p.month || p.timeLabel)}</span><div class="pgrid-card-quote">${esc(p.caption)}</div><span class="meta">${esc(p.taskTitle)}</span></div>`;
+      }).join('')
     : `<p class="meta" style="grid-column:1/-1;text-align:center;padding:24px 0">${state.lang === 'id' ? 'Belum ada update publik.' : 'No public updates yet.'}</p>`;
   document.getElementById('userProfileSheet').classList.add('open');
 }
@@ -3395,8 +3424,9 @@ function renderStoryFrame() {
   document.getElementById('svAvatar').innerHTML = avatarWithWorkload(m);
   document.getElementById('svName').textContent = m.name || 'You';
   document.getElementById('svTime').textContent = formatPostTime(s);
-  document.getElementById('svBody').innerHTML = s.imageData
-    ? `<img src="${s.imageData}" alt="" /><div class="sv-caption-bar">${esc(s.caption)}</div>`
+  const safeStoryImg = safeImageSrc(s.imageData);
+  document.getElementById('svBody').innerHTML = safeStoryImg
+    ? `<img src="${esc(safeStoryImg)}" alt="" /><div class="sv-caption-bar">${esc(s.caption)}</div>`
     : `<div class="eyebrow" style="color:rgba(255,255,255,0.65);margin-bottom:8px">${esc(s.taskTitle)}</div><div style="font-size:1.2rem;font-weight:700;line-height:1.35">${esc(s.caption)}</div>`;
   clearTimeout(viewingStoryTimer);
   viewingStoryTimer = setTimeout(() => { viewingStoryIdx += 1; renderStoryFrame(); }, 5000);
@@ -3733,24 +3763,26 @@ async function renderUserSearchResults(query = '') {
   if (window.paktFirebase?.db) {
     if (statusEl) { statusEl.style.display = 'block'; statusEl.textContent = state.lang === 'id' ? 'Mencari…' : 'Searching…'; }
     try {
-      const snap = await window.paktFirebase.db.collection('users').limit(60).get();
+      const snap = await window.paktFirebase.db.collection('users_public').limit(60).get();
       snap.forEach((doc) => {
         const d = doc.data();
-        const name = d.displayName || d.state?.members?.[0]?.name || '';
-        const handle = d.handle || d.state?.members?.[0]?.handle || '';
+        const name = d.displayName || '';
+        const handle = d.handle || '';
         if (!name || doc.id === window.paktFirebase?.auth?.currentUser?.uid) return;
         if (!state.members.some((m) => m.id === doc.id)) {
           state.members.push({
             id: doc.id,
             name,
             handle: handle || `@${name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
-            privacy: d.defaultPrivacy || d.state?.defaultPrivacy || 'public',
+            privacy: d.defaultPrivacy || 'public',
             following: false,
-            avatar: d.avatar || d.state?.members?.[0]?.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' },
+            avatar: d.avatar || { style: 'adventurer', seed: name, bg: '#EFECE4' },
           });
         }
       });
-    } catch {}
+    } catch (err) {
+      console.warn('[showd search] users_public lookup failed:', err?.code || err?.message || err);
+    }
     if (statusEl) statusEl.style.display = 'none';
   }
 
@@ -3988,7 +4020,7 @@ document.getElementById('spinGoBtn').addEventListener('click', () => {
 });
 
 document.getElementById('autoRescheduleBtn')?.addEventListener('click', () => {
-  const todayIso = new Date().toISOString().slice(0, 10);
+  const todayIso = localDateIso();
   const startMs = new Date(`${todayIso}T12:00:00`).getTime();
   let moved = 0;
   activeGroupsList().forEach((g) => {

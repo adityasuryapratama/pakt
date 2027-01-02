@@ -753,15 +753,25 @@
         const inv = invSnap.data();
         const expMs = inv.expiresAt && typeof inv.expiresAt.toMillis === 'function' ? inv.expiresAt.toMillis() : 0;
         if (inv.revoked || (expMs && expMs <= Date.now())) return { status: 'expired' };
+        const joinId = inv.groupId;
+
+        // Check Firestore directly as source of truth (never trust stale local state.groups)
+        const groupRef = db.collection('groups').doc(joinId);
+        let alreadyMember = false;
+        try {
+          const gSnap = await tx.get(groupRef);
+          alreadyMember = gSnap.exists;
+        } catch {
+          // Non-members cannot read /groups/{id} (member-only get rule), which proves they are NOT a member
+          alreadyMember = false;
+        }
+        if (alreadyMember) {
+          return { status: 'already_member', joinId, groupName: inv.groupName || 'group' };
+        }
+
         if (inv.maxUses !== null && inv.maxUses !== undefined && (inv.useCount || 0) >= inv.maxUses) {
           return { status: 'maxed' };
         }
-        const joinId = inv.groupId;
-        // Skip transaction write if already a member locally (never double-count useCount)
-        if (typeof state !== 'undefined' && Array.isArray(state.groups) && state.groups.some((x) => x.id === joinId)) {
-          return { status: 'already_member', joinId, groupName: inv.groupName || 'group' };
-        }
-        const groupRef = db.collection('groups').doc(joinId);
         tx.update(groupRef, {
           memberIds: firebase.firestore.FieldValue.arrayUnion(currentUid),
           lastInviteToken: token,

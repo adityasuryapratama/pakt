@@ -308,4 +308,67 @@ test('Firestore Rules Emulator suite', { skip: skipReason }, async (t) => {
       resolved: true,
     }));
   });
+
+  await t.test('CONCURRENCY: simultaneous multi-use invite redemptions strictly obey maxUses', async () => {
+    const concToken = 'concurrent_tok_max_two_12';
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await db.doc('groups/g_conc').set({
+        id: 'g_conc',
+        ownerUid: 'alice',
+        name: 'Race Group',
+        course: 'SE202',
+        due: '2027-02-01',
+        memberIds: ['alice'],
+        tasks: [],
+      });
+      await db.doc(`group_invites/${concToken}`).set({
+        groupId: 'g_conc',
+        ownerUid: 'alice',
+        groupName: 'Race Group',
+        expiresAt: futureDate,
+        revoked: false,
+        useCount: 0,
+        maxUses: 2,
+      });
+    });
+
+    const racers = ['r1', 'r2', 'r3'].map((uid) => ({
+      uid,
+      db: testEnv.authenticatedContext(uid).firestore(),
+    }));
+
+    const compat = require('firebase/compat/app').default;
+    require('firebase/compat/firestore');
+
+    const redeem = async ({ uid, db }) => {
+      const invRef = db.doc(`group_invites/${concToken}`);
+      const grpRef = db.doc('groups/g_conc');
+      return db.runTransaction(async (tx) => {
+        const invSnap = await tx.get(invRef);
+        const inv = invSnap.data();
+        if ((inv.useCount || 0) >= inv.maxUses) throw new Error('MAX_USES');
+        tx.update(grpRef, {
+          memberIds: compat.firestore.FieldValue.arrayUnion(uid),
+          lastInviteToken: concToken,
+        });
+        tx.update(invRef, { useCount: (inv.useCount || 0) + 1 });
+        return uid;
+      });
+    };
+
+    const settled = await Promise.allSettled(racers.map(redeem));
+    const fulfilled = settled.filter((r) => r.status === 'fulfilled');
+    const rejected = settled.filter((r) => r.status === 'rejected');
+
+    assert.equal(fulfilled.length, 2, `Expected exactly 2 concurrent joins to succeed, got ${fulfilled.length}`);
+    assert.equal(rejected.length, 1, `Expected exactly 1 concurrent join to be rejected, got ${rejected.length}`);
+
+    await testEnv.withSecurityRulesDisabled(async (ctx) => {
+      const invFinal = (await ctx.firestore().doc(`group_invites/${concToken}`).get()).data();
+      const grpFinal = (await ctx.firestore().doc('groups/g_conc').get()).data();
+      assert.equal(invFinal.useCount, 2, 'useCount must equal maxUses (2), never exceed');
+      assert.equal(grpFinal.memberIds.length, 3, 'memberIds must contain owner + 2 racers');
+    });
+  });
 });
